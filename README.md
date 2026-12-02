@@ -6,6 +6,14 @@ It has no window and no Dock icon, and it doesn't appear in Applications, Launch
 
 ---
 
+## Download
+
+**[⬇ Download CryptoBeat.dmg](https://github.com/aslamanver/cryptobeat/releases/latest/download/CryptoBeat.dmg)** (latest version)
+
+All versions and release notes: [Releases](https://github.com/aslamanver/cryptobeat/releases)
+
+---
+
 ## Requirements
 
 - macOS 13 Ventura or later
@@ -18,7 +26,7 @@ It has no window and no Dock icon, and it doesn't appear in Applications, Launch
 
 ### Step 1 — Open the DMG
 
-Double-click `CryptoBeat.dmg`. A window opens with **Install CryptoBeat.pkg** and this guide.
+[Download `CryptoBeat.dmg`](#download), then double-click it. A window opens with **Install CryptoBeat.pkg** and this guide.
 
 ### Step 2 — Run the installer
 
