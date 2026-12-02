@@ -1,5 +1,7 @@
 # CryptoBeat — Installation Guide
 
+[![Build](https://github.com/aslamanver/cryptobeat/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/aslamanver/cryptobeat/actions/workflows/build.yml)
+
 CryptoBeat shows a live stock or crypto price from Bybit in your menu bar. Click it to search and choose any of Bybit's tokenized stocks (Google, Apple, Tesla, SpaceX…) or cryptocurrencies (Bitcoin, Ethereum…).
 
 It has no window and no Dock icon, and it doesn't appear in Applications, Launchpad or Spotlight. It lives only in the menu bar.
