@@ -412,11 +412,14 @@ set_icon() {  # <icns> <file>
 ICNS="$APP/Contents/Resources/AppIcon.icns"
 [[ -f "$ICNS" ]] && set_icon "$ICNS" "$DMG_STAGING/$INSTALLER_PKG_NAME"
 
-if diskutil image create from --help >/dev/null 2>&1; then
-    diskutil image create from --format UDZO --volumeName "$APP_NAME" \
-        "$DMG_STAGING" "$DMG" >/dev/null 2>&1 || { echo "DMG creation failed" >&2; exit 1; }
-else
-    hdiutil create -volname "$APP_NAME" -srcfolder "$DMG_STAGING" -ov -format UDZO "$DMG" >/dev/null
+# diskutil replaces hdiutil (deprecated); fall back to hdiutil where diskutil
+# can't create images (older macOS, some CI machines)
+rm -f "$DMG"
+if ! diskutil image create from --format UDZO --volumeName "$APP_NAME" \
+        "$DMG_STAGING" "$DMG" >/dev/null 2>&1; then
+    rm -f "$DMG"
+    hdiutil create -volname "$APP_NAME" -srcfolder "$DMG_STAGING" -ov -format UDZO "$DMG" >/dev/null 2>&1 \
+        || { echo "DMG creation failed" >&2; exit 1; }
 fi
 [[ -f "$ICNS" ]] && set_icon "$ICNS" "$DMG"
 

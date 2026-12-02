@@ -1,0 +1,60 @@
+# Builds CryptoBeat.dmg on every commit, using the same ./build.sh as locally.
+# The DMG is attached to each run: Actions tab -> the run -> "Artifacts".
+
+name: Build
+
+on:
+  push:               # every commit, on every branch
+  pull_request:       # pull requests into this repository
+  workflow_dispatch:  # "Run workflow" button on the Actions tab
+
+# A newer commit on the same branch cancels the build still running for an older one
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build DMG
+    runs-on: macos-15   # Apple Silicon; the app is still built for both arm64 and x86_64
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Show tool versions
+        run: |
+          sw_vers
+          xcode-select -p
+          swiftc --version
+
+      - name: Build
+        run: ./build.sh
+
+      - name: Check the DMG
+        run: |
+          set -euo pipefail
+          DMG=build/CryptoBeat.dmg
+          test -s "$DMG"
+          hdiutil verify "$DMG"
+          MOUNT=$(hdiutil attach -nobrowse -readonly "$DMG" | awk -F'\t' '/\/Volumes\//{print $NF}')
+          ls -l "$MOUNT"
+          test -f "$MOUNT/Install CryptoBeat.pkg"
+          test -f "$MOUNT/README.md"
+          hdiutil detach "$MOUNT"
+
+      - name: Name the download
+        id: info
+        run: echo "name=CryptoBeat-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload DMG
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.info.outputs.name }}
+          path: build/CryptoBeat.dmg
+          if-no-files-found: error
+          retention-days: 30
