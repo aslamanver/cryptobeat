@@ -4,11 +4,13 @@ CryptoBeat shows a live stock or crypto price from Bybit in your menu bar. Click
 
 It has no window and no Dock icon, and it doesn't appear in Applications, Launchpad or Spotlight. It lives only in the menu bar.
 
+<img src="demo/screenshot-btc.png" width="420" alt="CryptoBeat: live price in the menu bar and the dropdown to search and choose stocks and crypto">
+
 ---
 
 [![Download CryptoBeat.dmg](https://img.shields.io/badge/Download-CryptoBeat.dmg-2ea44f?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/aslamanver/cryptobeat/releases/latest/download/CryptoBeat.dmg)
 [![Latest release](https://img.shields.io/github/v/release/aslamanver/cryptobeat?style=for-the-badge&label=Latest)](https://github.com/aslamanver/cryptobeat/releases)
-[![Build Status](https://img.shields.io/github/actions/workflow/status/aslamanver/cryptobeat/build.yml?style=for-the-badge&logo=githubactions&logoColor=white&label=Build)](https://github.com/aslamanver/cryptobeat/actions/workflows/build.yml)
+[![Build Status](https://img.shields.io/github/actions/workflow/status/aslamanver/cryptobeat/build.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=Build)](https://github.com/aslamanver/cryptobeat/actions/workflows/build.yml)
 
 ---
 
@@ -62,9 +64,7 @@ Click **Continue** → **Install** (enter your administrator password if asked),
 
 That's it. The price appears in your menu bar within a few seconds:
 
-```
-🚀 SPCX $135.71  😭2.65%
-```
+<img src="demo/screenshot-spcx.png" width="520" alt="Menu bar showing 🚀 SPCX $139.85 😊1.40%">
 
 It starts with SpaceX (SPCX). Click the price to choose something else.
 
@@ -76,11 +76,9 @@ You can eject and delete the DMG afterwards.
 
 ## Using CryptoBeat
 
-The menu bar shows the symbol you chose, its price and its 24-hour change:
+The menu bar shows the symbol you chose, its price and its 24-hour change. For example, with Bitcoin chosen:
 
-```
-🚀 GOOGL $298.70  😊0.69%
-```
+<img src="demo/screenshot-btc.png" width="500" alt="Menu bar showing 🚀 BTC $59,817 😭1.46%">
 
 😊 means the price is up over the last 24 hours, 😭 means it's down. It updates every **10 seconds**.
 
@@ -88,20 +86,7 @@ The menu bar shows the symbol you chose, its price and its 24-hour change:
 
 Click the price in the menu bar. A dropdown opens:
 
-```
-🔍 Search stocks & crypto                ↻
-─────────────────────────────────────────
-STOCKS 11
-   Apple        AAPL         $355.51  😊0.45%
- ✓ Google       GOOGL        $298.70  😊0.69%
-   …
-CRYPTO 372
-   Bitcoin      BTC       $91,205  😊2.31%
-   …
-─────────────────────────────────────────
-🗑  Prices as of 18:13                    ⏻
-    CryptoBeat v2.0 (1796236634)
-```
+<img src="demo/screenshot-options.png" width="420" alt="CryptoBeat dropdown: search box, stocks and crypto with prices and 24-hour change">
 
 - **Search**: type a name or code, for example `goo`, `tesla`, `btc` or `bitcoin`
 - **Choose**: click a row, or use **↑ ↓** and press **Return**. **Esc** closes the dropdown
