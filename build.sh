@@ -12,9 +12,17 @@
 #
 # Uninstall: the trash icon in the app's dropdown (click the price in the menu bar).
 #
-# Usage:  ./build.sh
+# Usage:  ./build.sh                 full build: app, installer, DMG
+#         ./build.sh --compile-only  only compile the Swift code (used by CI on commits)
 # Needs:  Xcode Command Line Tools. Optional icon.png (1024x1024) next to this script.
 set -euo pipefail
+
+COMPILE_ONLY=false
+case "${1:-}" in
+    "") ;;
+    --compile-only) COMPILE_ONLY=true ;;
+    *) echo "Usage: $0 [--compile-only]" >&2; exit 2 ;;
+esac
 
 # ---------------------------------------------------------------------------
 # Settings
@@ -71,6 +79,20 @@ for tool in swiftc lipo codesign pkgbuild productbuild iconutil sips plutil; do
         exit 1
     }
 done
+
+# --compile-only: compile in a temporary folder and stop; build/ is untouched
+if $COMPILE_ONLY; then
+    TMP="$(mktemp -d)"
+    trap 'rm -rf "$TMP"' EXIT
+    step "Compiling $APP_NAME (arm64 + x86_64)"
+    for arch in arm64 x86_64; do
+        swiftc -parse-as-library -O -target "$arch-apple-macos$MIN_MACOS" \
+            "$SOURCE" -o "$TMP/$APP_NAME-$arch"
+    done
+    lipo -create "$TMP/$APP_NAME-arm64" "$TMP/$APP_NAME-x86_64" -output "$TMP/$APP_NAME"
+    step "Done (compile only, nothing written to build/)"
+    exit 0
+fi
 
 step "Cleaning"
 rm -rf "$BUILD"

@@ -1,27 +1,29 @@
-# Builds CryptoBeat.dmg on every commit, using the same ./build.sh as locally.
-#   Every commit:      the DMG is attached to the run (Actions tab -> run -> Artifacts)
-#   Version tag (v*):  also publishes a GitHub Release with the DMG, e.g.
-#                        git tag v2.0 && git push origin v2.0
+# Every commit / pull request:  compile the Swift code only (fast check, no DMG)
+# Version tag (v*):             full build (app, installer, DMG) + GitHub Release
+#                                 git tag -m "CryptoBeat 2.1" v2.1 && git push origin v2.1
 
 name: Build
 
 on:
-  push:               # every commit on every branch, and every tag
+  push:
+    branches: ["**"]  # every commit on every branch
+    tags: ["v*"]      # version tags
   pull_request:       # pull requests into this repository
-  workflow_dispatch:  # "Run workflow" button on the Actions tab
+  workflow_dispatch:  # "Run workflow" button on the Actions tab (compile check)
 
-# A newer commit on the same branch cancels the build still running for an older one
+# A newer commit on the same branch cancels the check still running for an older one
 concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build:
-    name: Build DMG
-    runs-on: macos-15   # Apple Silicon; the app is still built for both arm64 and x86_64
-    timeout-minutes: 20
+  compile:
+    name: Compile Swift
+    if: github.ref_type != 'tag'
+    runs-on: macos-15
+    timeout-minutes: 15
     permissions:
-      contents: write   # needed only by the release step (tags)
+      contents: read
 
     steps:
       - name: Check out
@@ -30,16 +32,32 @@ jobs:
       - name: Show tool versions
         run: |
           sw_vers
-          xcode-select -p
+          swiftc --version
+
+      - name: Compile (arm64 + x86_64)
+        run: ./build.sh --compile-only
+
+  release:
+    name: Build DMG and release
+    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    runs-on: macos-15   # Apple Silicon; the app is still built for both arm64 and x86_64
+    timeout-minutes: 20
+    permissions:
+      contents: write   # to create the release
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Show tool versions
+        run: |
+          sw_vers
           swiftc --version
 
       - name: Build
-        run: |
-          # On a version tag, the app's version comes from the tag (v2.1 -> 2.1)
-          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" == v* ]]; then
-            export VERSION="${GITHUB_REF_NAME#v}"
-          fi
-          ./build.sh
+        env:
+          TAG: ${{ github.ref_name }}
+        run: VERSION="${TAG#v}" ./build.sh   # v2.1 -> version 2.1
 
       - name: Check the DMG
         run: |
@@ -53,16 +71,7 @@ jobs:
           test -f "$MOUNT/README.md"
           hdiutil detach "$MOUNT"
 
-      - name: Upload DMG
-        uses: actions/upload-artifact@v4
-        with:
-          name: CryptoBeat-${{ github.sha }}
-          path: build/CryptoBeat.dmg
-          if-no-files-found: error
-          retention-days: 30
-
       - name: Publish release
-        if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
