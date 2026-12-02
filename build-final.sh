@@ -1,0 +1,428 @@
+#!/bin/bash
+# Builds build/CryptoBeat.dmg containing "Install CryptoBeat.pkg".
+#
+# The installer:
+#   - installs CryptoBeat.app to a hidden, Spotlight-excluded folder
+#     (not in Applications / Launchpad / Spotlight), either for all users
+#     (/Library, needs admin) or for the current user only (~/Library)
+#   - registers it as a background agent for the logged-in user, shown with
+#     its icon in System Settings > General > Login Items & Extensions >
+#     Background App Activity
+#   - starts it now, at every login, and after a crash
+#
+# Uninstall: "Uninstall CryptoBeat…" in the app's menu bar menu.
+#
+# Usage:  ./build-final.sh
+# Needs:  Xcode Command Line Tools. Optional icon.png (1024x1024) next to this script.
+set -euo pipefail
+
+# ---------------------------------------------------------------------------
+# Settings
+# ---------------------------------------------------------------------------
+
+APP_NAME="CryptoBeat"
+BUNDLE_ID="com.crbeat.CryptoBeat"
+VERSION="1.0"
+BUILD_NUMBER="$(date +%Y%m%d%H%M)"   # always increases, so updates are recognised
+MIN_MACOS="13.0"
+
+AGENT_LABEL="$BUNDLE_ID.agent"       # must match agentLabel in CryptoBeat.swift
+PKG_ID="$BUNDLE_ID"                  # installer receipt id (pkgutil --pkgs)
+
+# ".noindex" makes Spotlight skip this folder, so the app can't be searched.
+# The installer offers two locations:
+#   Install for all users:  /Library/Application Support/CryptoBeat.noindex
+#   Install for me only:   ~/Library/Application Support/CryptoBeat.noindex
+INSTALL_FOLDER="$APP_NAME.noindex"
+INSTALL_DIR="/Library/Application Support/$INSTALL_FOLDER"
+
+# ---------------------------------------------------------------------------
+# Paths
+# ---------------------------------------------------------------------------
+
+cd "$(dirname "${BASH_SOURCE[0]}")"
+SRC_DIR="$PWD"
+SOURCE="$SRC_DIR/$APP_NAME.swift"
+ICON_SRC="$SRC_DIR/icon.png"
+README_SRC="$SRC_DIR/INSTALLATION.md"
+
+BUILD="$SRC_DIR/build"
+WORK="$BUILD/work"
+PAYLOAD="$WORK/payload"
+APP="$PAYLOAD/$APP_NAME.app"
+SCRIPTS="$WORK/scripts"
+RESOURCES="$WORK/resources"
+COMPONENT_PKG="$WORK/$APP_NAME-component.pkg"
+INSTALLER_PKG_NAME="Install $APP_NAME.pkg"
+DMG_STAGING="$WORK/dmg"
+DMG="$BUILD/$APP_NAME.dmg"
+
+step() { echo "==> $*"; }
+
+# ---------------------------------------------------------------------------
+# 1. Requirements
+# ---------------------------------------------------------------------------
+
+[[ "$(uname -s)" == Darwin ]] || { echo "Requires macOS." >&2; exit 1; }
+[[ -f "$SOURCE" ]] || { echo "Missing source: $SOURCE" >&2; exit 1; }
+for tool in swiftc lipo codesign pkgbuild productbuild iconutil sips plutil; do
+    command -v "$tool" >/dev/null || {
+        echo "Missing '$tool'. Install Xcode Command Line Tools: xcode-select --install" >&2
+        exit 1
+    }
+done
+
+step "Cleaning"
+rm -rf "$BUILD"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" \
+         "$APP/Contents/Library/LaunchAgents" \
+         "$SCRIPTS" "$RESOURCES" "$DMG_STAGING"
+
+# ---------------------------------------------------------------------------
+# 2. Compile (universal: Apple Silicon + Intel)
+# ---------------------------------------------------------------------------
+
+step "Compiling $APP_NAME (arm64 + x86_64)"
+for arch in arm64 x86_64; do
+    swiftc -parse-as-library -O -target "$arch-apple-macos$MIN_MACOS" \
+        "$SOURCE" -o "$WORK/$APP_NAME-$arch"
+done
+lipo -create "$WORK/$APP_NAME-arm64" "$WORK/$APP_NAME-x86_64" \
+    -output "$APP/Contents/MacOS/$APP_NAME"
+
+# ---------------------------------------------------------------------------
+# 3. App bundle
+# ---------------------------------------------------------------------------
+
+step "Creating app bundle"
+
+# LSUIElement: menu bar only, no Dock icon, no app menu
+cat > "$APP/Contents/Info.plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key><string>$APP_NAME</string>
+    <key>CFBundleDisplayName</key><string>$APP_NAME</string>
+    <key>CFBundleIdentifier</key><string>$BUNDLE_ID</string>
+    <key>CFBundleExecutable</key><string>$APP_NAME</string>
+    <key>CFBundleIconFile</key><string>AppIcon</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>$VERSION</string>
+    <key>CFBundleVersion</key><string>$BUILD_NUMBER</string>
+    <key>LSMinimumSystemVersion</key><string>$MIN_MACOS</string>
+    <key>LSUIElement</key><true/>
+    <key>NSHighResolutionCapable</key><true/>
+</dict>
+</plist>
+EOF
+plutil -lint "$APP/Contents/Info.plist" >/dev/null
+
+# Icon
+if [[ -f "$ICON_SRC" ]]; then
+    ICONSET="$WORK/AppIcon.iconset"
+    mkdir -p "$ICONSET"
+    for s in 16 32 128 256 512; do
+        sips -z $s $s "$ICON_SRC" --out "$ICONSET/icon_${s}x${s}.png" >/dev/null
+        sips -z $((s*2)) $((s*2)) "$ICON_SRC" --out "$ICONSET/icon_${s}x${s}@2x.png" >/dev/null
+    done
+    iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
+else
+    echo "    (no icon.png found, using default icon)"
+fi
+
+# Background agent, registered by the app with SMAppService.agent.
+# Embedded in the bundle so macOS shows it with the app's name and icon.
+# BundleProgram is relative to the .app.
+# KeepAlive/SuccessfulExit=false: restart after a crash; "Quit" (clean exit)
+# keeps it closed until the next login.
+cat > "$APP/Contents/Library/LaunchAgents/$AGENT_LABEL.plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key><string>$AGENT_LABEL</string>
+    <key>BundleProgram</key><string>Contents/MacOS/$APP_NAME</string>
+    <key>AssociatedBundleIdentifiers</key><array><string>$BUNDLE_ID</string></array>
+    <key>RunAtLoad</key><true/>
+    <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
+    <key>ThrottleInterval</key><integer>10</integer>
+    <key>ProcessType</key><string>Interactive</string>
+    <key>LimitLoadToSessionType</key><string>Aqua</string>
+</dict>
+</plist>
+EOF
+plutil -lint "$APP/Contents/Library/LaunchAgents/$AGENT_LABEL.plist" >/dev/null
+
+# Uninstaller, run by "Uninstall CryptoBeat…" in the menu: as root for an
+# "all users" install, as the user for a "just me" install.
+# Argument: uid of the user whose agent should be unregistered.
+cat > "$APP/Contents/Resources/uninstall.sh" <<EOF
+#!/bin/bash
+APP_NAME="$APP_NAME"
+INSTALL_FOLDER="$INSTALL_FOLDER"
+PKG_ID="$PKG_ID"
+EOF
+cat >> "$APP/Contents/Resources/uninstall.sh" <<'EOF'
+# This script lives in <install dir>/CryptoBeat.app/Contents/Resources
+INSTALL_DIR="$(cd "$(dirname "$0")/../../.." && pwd)"
+BIN="$INSTALL_DIR/$APP_NAME.app/Contents/MacOS/$APP_NAME"
+uid="${1:-$(id -u)}"
+
+# Trace to /tmp (cleared at restart) in case something goes wrong
+log="/tmp/cryptobeat-uninstall-$(id -u).log"
+if : 2>/dev/null >"$log"; then exec >"$log" 2>&1; set -x; fi
+
+# Safety: only ever delete our own install folder
+[[ "$(basename "$INSTALL_DIR")" == "$INSTALL_FOLDER" ]] || {
+    echo "Unexpected install location: $INSTALL_DIR"; exit 1; }
+
+# Give the menu bar app a moment to exit
+sleep 1
+
+# Unregister the background agent as that user (needs the app, so do it first)
+if [[ -x "$BIN" ]]; then
+    if [[ $EUID -eq 0 ]]; then
+        user="$(id -un "$uid" 2>/dev/null || true)"
+        [[ -n "$user" ]] && launchctl asuser "$uid" sudo -u "$user" "$BIN" --unregister
+    else
+        "$BIN" --unregister
+    fi
+fi
+
+if [[ $EUID -eq 0 ]]; then
+    pkill -x "$APP_NAME"
+else
+    pkill -u "$EUID" -x "$APP_NAME"
+fi
+
+rm -rf "$INSTALL_DIR"
+
+# Installer receipt: system-wide, or in the user's home for "just me"
+if [[ "$INSTALL_DIR" == /Library/* ]]; then
+    pkgutil --forget "$PKG_ID"
+else
+    pkgutil --volume "${INSTALL_DIR%/Library/Application Support/*}" --forget "$PKG_ID"
+fi
+exit 0
+EOF
+chmod 755 "$APP/Contents/Resources/uninstall.sh"
+bash -n "$APP/Contents/Resources/uninstall.sh"
+
+# Ad-hoc signature (no Apple Developer ID). Must be last change to the bundle.
+# Strip extended attributes first (quarantine etc.). macOS's protected
+# com.apple.provenance stays; Installer restores it as an attribute.
+step "Signing (ad-hoc)"
+xattr -cr "$APP"
+codesign --force --sign - "$APP" 2>/dev/null
+codesign --verify --strict "$APP"
+
+# ---------------------------------------------------------------------------
+# 4. Installer scripts
+#    "Install for all users": run as root, destination /Library/...
+#    "Install for me only":   run as the user, destination ~/Library/...
+# ---------------------------------------------------------------------------
+
+step "Creating installer scripts"
+
+# Shared header: settings, install mode, and the user to set the agent up for
+SCRIPT_HEADER="$WORK/header.sh"
+cat > "$SCRIPT_HEADER" <<EOF
+#!/bin/bash
+APP_NAME="$APP_NAME"
+INSTALL_FOLDER="$INSTALL_FOLDER"
+PKG_ID="$PKG_ID"
+EOF
+cat >> "$SCRIPT_HEADER" <<'EOF'
+
+# $2 = destination folder chosen in the installer
+INSTALL_DIR="$2"
+APP="$INSTALL_DIR/$APP_NAME.app"
+
+if [[ $EUID -eq 0 ]]; then
+    # All users: act for the user logged in at the screen
+    mode="system"
+    console_user="$(stat -f %Su /dev/console 2>/dev/null || true)"
+    case "$console_user" in
+        ""|root|loginwindow|_mbsetupuser) console_user="" ;;
+    esac
+    console_uid=""
+    [[ -n "$console_user" ]] && console_uid="$(id -u "$console_user")"
+    as_user() { launchctl asuser "$console_uid" sudo -u "$console_user" "$@"; }
+else
+    # Just me: the installer already runs as this user
+    mode="user"
+    console_user="$(id -un)"
+    console_uid="$EUID"
+    as_user() { "$@"; }
+fi
+
+user_home=""
+if [[ -n "$console_user" ]]; then
+    user_home="$(dscl . -read "/Users/$console_user" NFSHomeDirectory 2>/dev/null | awk '{print $2}')"
+fi
+
+# Both possible install locations
+SYSTEM_DIR="/Library/Application Support/$INSTALL_FOLDER"
+USER_DIR=""
+[[ -n "$user_home" ]] && USER_DIR="$user_home/Library/Application Support/$INSTALL_FOLDER"
+EOF
+
+# preinstall: stop and unregister any installed copy (update, reinstall, or
+# switching between "all users" and "just me")
+{
+    cat "$SCRIPT_HEADER"
+    cat <<'EOF'
+
+if [[ -n "$console_user" ]]; then
+    for dir in "$SYSTEM_DIR" "$USER_DIR"; do
+        [[ -n "$dir" ]] || continue
+        bin="$dir/$APP_NAME.app/Contents/MacOS/$APP_NAME"
+        if [[ -x "$bin" ]]; then
+            as_user "$bin" --unregister || true
+        fi
+    done
+fi
+
+if [[ "$mode" == system ]]; then
+    pkill -x "$APP_NAME" || true
+    # Switching from "just me" to "all users": remove the per-user copy
+    if [[ -n "$USER_DIR" && -d "$USER_DIR" ]]; then
+        rm -rf "$USER_DIR"
+        pkgutil --volume "$user_home" --forget "$PKG_ID" >/dev/null 2>&1 || true
+    fi
+else
+    pkill -u "$EUID" -x "$APP_NAME" || true
+fi
+exit 0
+EOF
+} > "$SCRIPTS/preinstall"
+
+# postinstall: open the app as the user. The app registers the background
+# agent and hands over to it (this must happen from a normal launch, not
+# from a command line registration, for macOS to accept it).
+{
+    cat "$SCRIPT_HEADER"
+    cat <<'EOF'
+
+if [[ -n "$console_user" ]]; then
+    as_user /usr/bin/open -g "$APP" || true
+fi
+exit 0
+EOF
+} > "$SCRIPTS/postinstall"
+
+chmod 755 "$SCRIPTS/preinstall" "$SCRIPTS/postinstall"
+bash -n "$SCRIPTS/preinstall"
+bash -n "$SCRIPTS/postinstall"
+
+# ---------------------------------------------------------------------------
+# 5. Component package
+# ---------------------------------------------------------------------------
+
+step "Building component package"
+
+# Not relocatable: always install to INSTALL_DIR, even if another copy with
+# the same bundle id exists somewhere else on disk.
+# Not version-checked: reinstalling the same or an older version works.
+COMPONENT_PLIST="$WORK/component.plist"
+pkgbuild --analyze --root "$PAYLOAD" "$COMPONENT_PLIST" >/dev/null
+plutil -replace 0.BundleIsRelocatable -bool NO "$COMPONENT_PLIST"
+plutil -replace 0.BundleIsVersionChecked -bool NO "$COMPONENT_PLIST"
+plutil -replace 0.BundleOverwriteAction -string upgrade "$COMPONENT_PLIST"
+
+pkgbuild \
+    --root "$PAYLOAD" \
+    --component-plist "$COMPONENT_PLIST" \
+    --install-location "$INSTALL_DIR" \
+    --scripts "$SCRIPTS" \
+    --identifier "$PKG_ID" \
+    --version "$VERSION" \
+    --ownership recommended \
+    "$COMPONENT_PKG" >/dev/null
+
+# ---------------------------------------------------------------------------
+# 6. Product installer (title, welcome page, macOS version check)
+# ---------------------------------------------------------------------------
+
+step "Building installer"
+
+cat > "$RESOURCES/welcome.html" <<EOF
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>body{font-family:-apple-system,sans-serif;font-size:13px;line-height:1.5}</style>
+</head><body>
+<h3>CryptoBeat $VERSION</h3>
+<p>CryptoBeat shows a live crypto price in your menu bar.</p>
+<ul>
+  <li>It starts automatically when you log in.</li>
+  <li>It appears in <b>System Settings → General → Login Items &amp; Extensions → Background App Activity</b>.</li>
+  <li>It has no window and no Dock icon, and is not listed in Applications.</li>
+</ul>
+<p>On the next pages, click <b>Change Install Location…</b> to choose:</p>
+<ul>
+  <li><b>Install for all users of this computer</b> (needs an administrator password). Recommended: the app can't be modified without admin rights.</li>
+  <li><b>Install for me only</b>: no administrator password needed.</li>
+</ul>
+<p>To remove it later, click the price in the menu bar and choose <b>Uninstall CryptoBeat…</b></p>
+</body></html>
+EOF
+
+cat > "$WORK/distribution.xml" <<EOF
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+    <title>$APP_NAME</title>
+    <welcome file="welcome.html" mime-type="text/html"/>
+    <options customize="never" require-scripts="true" hostArchitectures="arm64,x86_64"/>
+    <domains enable_anywhere="false" enable_currentUserHome="true" enable_localSystem="true"/>
+    <allowed-os-versions>
+        <os-version min="$MIN_MACOS"/>
+    </allowed-os-versions>
+    <choices-outline>
+        <line choice="default"/>
+    </choices-outline>
+    <choice id="default" title="$APP_NAME">
+        <pkg-ref id="$PKG_ID"/>
+    </choice>
+    <pkg-ref id="$PKG_ID" version="$VERSION" onConclusion="none">$(basename "$COMPONENT_PKG")</pkg-ref>
+</installer-gui-script>
+EOF
+
+productbuild \
+    --distribution "$WORK/distribution.xml" \
+    --package-path "$WORK" \
+    --resources "$RESOURCES" \
+    "$DMG_STAGING/$INSTALLER_PKG_NAME" >/dev/null
+
+# ---------------------------------------------------------------------------
+# 7. DMG
+# ---------------------------------------------------------------------------
+
+step "Creating DMG"
+
+[[ -f "$README_SRC" ]] && cp "$README_SRC" "$DMG_STAGING/Read Me.md"
+
+# Give the installer the app icon in Finder
+set_icon() {  # <icns> <file>
+    osascript -l JavaScript -e "
+        ObjC.import('AppKit');
+        \$.NSWorkspace.sharedWorkspace.setIconForFileOptions(
+            \$.NSImage.alloc.initWithContentsOfFile('$1'), '$2', 0)" >/dev/null 2>&1 || true
+}
+ICNS="$APP/Contents/Resources/AppIcon.icns"
+[[ -f "$ICNS" ]] && set_icon "$ICNS" "$DMG_STAGING/$INSTALLER_PKG_NAME"
+
+if diskutil image create from --help >/dev/null 2>&1; then
+    diskutil image create from --format UDZO --volumeName "$APP_NAME" \
+        "$DMG_STAGING" "$DMG" >/dev/null 2>&1 || { echo "DMG creation failed" >&2; exit 1; }
+else
+    hdiutil create -volname "$APP_NAME" -srcfolder "$DMG_STAGING" -ov -format UDZO "$DMG" >/dev/null
+fi
+[[ -f "$ICNS" ]] && set_icon "$ICNS" "$DMG"
+
+# Keep only the DMG
+rm -rf "$WORK"
+
+step "Done"
+echo "    $DMG"
+echo "    Version $VERSION (build $BUILD_NUMBER)"
