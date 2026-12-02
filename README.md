@@ -10,9 +10,7 @@ It has no window and no Dock icon, and it doesn't appear in Applications, Launch
 
 ## Download
 
-**[⬇ Download CryptoBeat.dmg](https://github.com/aslamanver/cryptobeat/releases/latest/download/CryptoBeat.dmg)** (latest version)
-
-All versions and release notes: [Releases](https://github.com/aslamanver/cryptobeat/releases)
+[![Download CryptoBeat.dmg](https://img.shields.io/badge/Download-CryptoBeat.dmg-2ea44f?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/aslamanver/cryptobeat/releases/latest/download/CryptoBeat.dmg) [![Latest release](https://img.shields.io/github/v/release/aslamanver/cryptobeat?style=for-the-badge&label=Latest)](https://github.com/aslamanver/cryptobeat/releases)
 
 ---
 
@@ -28,7 +26,7 @@ All versions and release notes: [Releases](https://github.com/aslamanver/cryptob
 
 ### Step 1 — Open the DMG
 
-[Download `CryptoBeat.dmg`](#download), then double-click it. A window opens with **Install CryptoBeat.pkg** and this guide.
+Download [CryptoBeat.dmg](#download), then double-click it. A window opens with **Install CryptoBeat.pkg** and this guide.
 
 ### Step 2 — Run the installer
 
