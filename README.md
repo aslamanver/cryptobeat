@@ -1,14 +1,14 @@
 # CryptoBeat — Installation Guide
 
-[![Build](https://github.com/aslamanver/cryptobeat/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/aslamanver/cryptobeat/actions/workflows/build.yml)
-
 CryptoBeat shows a live stock or crypto price from Bybit in your menu bar. Click it to search and choose any of Bybit's tokenized stocks (Google, Apple, Tesla, SpaceX…) or cryptocurrencies (Bitcoin, Ethereum…).
 
 It has no window and no Dock icon, and it doesn't appear in Applications, Launchpad or Spotlight. It lives only in the menu bar.
 
 ---
 
-[![Download CryptoBeat.dmg](https://img.shields.io/badge/Download-CryptoBeat.dmg-2ea44f?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/aslamanver/cryptobeat/releases/latest/download/CryptoBeat.dmg) [![Latest release](https://img.shields.io/github/v/release/aslamanver/cryptobeat?style=for-the-badge&label=Latest)](https://github.com/aslamanver/cryptobeat/releases)
+[![Download CryptoBeat.dmg](https://img.shields.io/badge/Download-CryptoBeat.dmg-2ea44f?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/aslamanver/cryptobeat/releases/latest/download/CryptoBeat.dmg)
+[![Latest release](https://img.shields.io/github/v/release/aslamanver/cryptobeat?style=for-the-badge&label=Latest)](https://github.com/aslamanver/cryptobeat/releases)
+[![Build Status](https://img.shields.io/github/actions/workflow/status/aslamanver/cryptobeat/build.yml?style=for-the-badge&logo=githubactions&logoColor=white&label=Build)](https://github.com/aslamanver/cryptobeat/actions/workflows/build.yml)
 
 ---
 
