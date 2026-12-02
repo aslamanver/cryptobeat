@@ -10,9 +10,9 @@
 #     Background App Activity
 #   - starts it now, at every login, and after a crash
 #
-# Uninstall: "Uninstall CryptoBeat…" in the app's menu bar menu.
+# Uninstall: the trash icon in the app's dropdown (click the price in the menu bar).
 #
-# Usage:  ./build-final.sh
+# Usage:  ./build.sh
 # Needs:  Xcode Command Line Tools. Optional icon.png (1024x1024) next to this script.
 set -euo pipefail
 
@@ -22,8 +22,8 @@ set -euo pipefail
 
 APP_NAME="CryptoBeat"
 BUNDLE_ID="com.crbeat.CryptoBeat"
-VERSION="1.0"
-BUILD_NUMBER="$(date +%Y%m%d%H%M)"   # always increases, so updates are recognised
+VERSION="2.0"
+BUILD_NUMBER="$(date +%s)"           # seconds since 1970: unique per build, always increases
 MIN_MACOS="13.0"
 
 AGENT_LABEL="$BUNDLE_ID.agent"       # must match agentLabel in CryptoBeat.swift
@@ -44,7 +44,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 SRC_DIR="$PWD"
 SOURCE="$SRC_DIR/$APP_NAME.swift"
 ICON_SRC="$SRC_DIR/icon.png"
-README_SRC="$SRC_DIR/INSTALLATION.md"
+README_SRC="$SRC_DIR/README.md"
 
 BUILD="$SRC_DIR/build"
 WORK="$BUILD/work"
@@ -154,7 +154,7 @@ cat > "$APP/Contents/Library/LaunchAgents/$AGENT_LABEL.plist" <<EOF
 EOF
 plutil -lint "$APP/Contents/Library/LaunchAgents/$AGENT_LABEL.plist" >/dev/null
 
-# Uninstaller, run by "Uninstall CryptoBeat…" in the menu: as root for an
+# Uninstaller, run by the trash icon in the dropdown: as root for an
 # "all users" install, as the user for a "just me" install.
 # Argument: uid of the user whose agent should be unregistered.
 cat > "$APP/Contents/Resources/uninstall.sh" <<EOF
@@ -353,7 +353,7 @@ cat > "$RESOURCES/welcome.html" <<EOF
 <style>body{font-family:-apple-system,sans-serif;font-size:13px;line-height:1.5}</style>
 </head><body>
 <h3>CryptoBeat $VERSION</h3>
-<p>CryptoBeat shows a live crypto price in your menu bar.</p>
+<p>CryptoBeat shows a live stock or crypto price from Bybit in your menu bar. Click the price to search and choose another stock or cryptocurrency.</p>
 <ul>
   <li>It starts automatically when you log in.</li>
   <li>It appears in <b>System Settings → General → Login Items &amp; Extensions → Background App Activity</b>.</li>
@@ -364,7 +364,7 @@ cat > "$RESOURCES/welcome.html" <<EOF
   <li><b>Install for all users of this computer</b> (needs an administrator password). Recommended: the app can't be modified without admin rights.</li>
   <li><b>Install for me only</b>: no administrator password needed.</li>
 </ul>
-<p>To remove it later, click the price in the menu bar and choose <b>Uninstall CryptoBeat…</b></p>
+<p>To remove it later, click the price in the menu bar, then click the trash icon in the bottom-left corner.</p>
 </body></html>
 EOF
 
@@ -400,7 +400,7 @@ productbuild \
 
 step "Creating DMG"
 
-[[ -f "$README_SRC" ]] && cp "$README_SRC" "$DMG_STAGING/Read Me.md"
+[[ -f "$README_SRC" ]] && cp "$README_SRC" "$DMG_STAGING/README.md"
 
 # Give the installer the app icon in Finder
 set_icon() {  # <icns> <file>

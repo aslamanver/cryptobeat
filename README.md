@@ -1,0 +1,296 @@
+# CryptoBeat — Installation Guide
+
+CryptoBeat shows a live stock or crypto price from Bybit in your menu bar. Click it to search and choose any of Bybit's tokenized stocks (Google, Apple, Tesla, SpaceX…) or cryptocurrencies (Bitcoin, Ethereum…).
+
+It has no window and no Dock icon, and it doesn't appear in Applications, Launchpad or Spotlight. It lives only in the menu bar.
+
+---
+
+## Requirements
+
+- macOS 13 Ventura or later
+- An administrator password, only if you install for all users
+- Internet connection
+
+---
+
+## Install
+
+### Step 1 — Open the DMG
+
+Double-click `CryptoBeat.dmg`. A window opens with **Install CryptoBeat.pkg** and this guide.
+
+### Step 2 — Run the installer
+
+Double-click **Install CryptoBeat.pkg**.
+
+CryptoBeat is not signed with an Apple Developer certificate, so macOS blocks the installer the first time:
+
+**macOS 15 Sequoia or later**
+
+1. macOS shows *"Install CryptoBeat.pkg" Not Opened*. Click **Done**
+2. Open **System Settings → Privacy & Security**
+3. Scroll down to the **Security** section
+4. Click **Open Anyway** next to "Install CryptoBeat.pkg"
+5. Click **Open Anyway** again and enter your password
+
+**macOS 13 Ventura / 14 Sonoma**
+
+1. **Right-click** **Install CryptoBeat.pkg** → **Open**
+2. Click **Open** on the warning dialog
+
+### Step 3 — Choose who it's for
+
+Click **Continue**. On the **Installation Type** page, click **Change Install Location…** and choose:
+
+| Option | Password | Notes |
+|---|---|---|
+| **Install for all users of this computer** | Administrator password | Recommended: the app can't be changed without admin rights |
+| **Install for me only** | None | Use this if you don't have an administrator password |
+
+Either way, CryptoBeat only starts for **your** user account (see *Where it's installed*).
+
+### Step 4 — Finish
+
+Click **Continue** → **Install** (enter your administrator password if asked), then click **Close**.
+
+That's it. The price appears in your menu bar within a few seconds:
+
+```
+🚀 SPCX $135.71  😭2.65%
+```
+
+It starts with SpaceX (SPCX). Click the price to choose something else.
+
+macOS may show a *"Background Items Added"* notification. This is expected.
+
+You can eject and delete the DMG afterwards.
+
+---
+
+## Using CryptoBeat
+
+The menu bar shows the symbol you chose, its price and its 24-hour change:
+
+```
+🚀 GOOGL $298.70  😊0.69%
+```
+
+😊 means the price is up over the last 24 hours, 😭 means it's down. It updates every **10 seconds**.
+
+### Choose a stock or cryptocurrency
+
+Click the price in the menu bar. A dropdown opens:
+
+```
+🔍 Search stocks & crypto                ↻
+─────────────────────────────────────────
+STOCKS 11
+   Apple        AAPL         $355.51  😊0.45%
+ ✓ Google       GOOGL        $298.70  😊0.69%
+   …
+CRYPTO 372
+   Bitcoin      BTC       $91,205  😊2.31%
+   …
+─────────────────────────────────────────
+🗑  Prices as of 18:13                    ⏻
+    CryptoBeat v2.0 (1796236634)
+```
+
+- **Search**: type a name or code, for example `goo`, `tesla`, `btc` or `bitcoin`
+- **Choose**: click a row, or use **↑ ↓** and press **Return**. **Esc** closes the dropdown
+- Stocks are listed A–Z. Cryptocurrencies are listed by trading volume, most traded first
+- Your choice is remembered, including after a restart
+- Search only works while you're online
+
+### Buttons
+
+| Button | What it does |
+|---|---|
+| **↻** (right of the search box) | Updates the whole list now: all prices and any newly listed stocks or coins |
+| **🗑** (bottom left) | Uninstalls CryptoBeat (asks first) |
+| **⏻** (bottom right) | Quits CryptoBeat until you next log in (asks first) |
+
+### How up to date the prices are
+
+| Where | Updated |
+|---|---|
+| Menu bar, and your chosen row in the dropdown | Every 10 seconds |
+| All other rows in the dropdown | Once every 24 hours, or when you click **↻** |
+
+**"Prices as of"** at the bottom of the dropdown shows when the whole list was last updated. This keeps data use low: about 9 MB a day, mostly for the 10-second update of your chosen symbol.
+
+---
+
+## Start at Login
+
+CryptoBeat starts automatically every time you log in, including after a restart. If it ever crashes, it restarts by itself.
+
+You can see it in **System Settings → General → Login Items & Extensions → Background App Activity**.
+
+- **Don't want it to start at login?** Switch **CryptoBeat** off there.
+- **Want it back?** Switch it on again. It starts at your next login.
+
+### After clicking Quit
+
+Clicking **⏻** asks you to confirm first. CryptoBeat then stays closed until you next log in. It isn't in Applications, Launchpad or Spotlight, so use one of these to start it again:
+
+| Way | How |
+|---|---|
+| **Log out and back in**, or restart | CryptoBeat starts automatically at login |
+| **Run the installer again** | Open `CryptoBeat.dmg` → **Install CryptoBeat.pkg**, using the same option as before (all users, or me only) |
+| **Finder** | **Go → Go to Folder…** (⇧⌘G), paste the folder below, press Return, then double-click **CryptoBeat** |
+| **Terminal** | Run the command below |
+
+Folder for the Finder option:
+
+- Installed for all users: `/Library/Application Support/CryptoBeat.noindex`
+- Installed for me only: `~/Library/Application Support/CryptoBeat.noindex`
+
+Terminal command (works for both install types):
+
+```
+launchctl kickstart gui/$(id -u)/com.crbeat.CryptoBeat.agent
+```
+
+It appears in the menu bar within a few seconds and still starts automatically at every login.
+
+> If you switched CryptoBeat off in **Background App Activity**, switch it on again first. Otherwise only the Finder option and the installer will start it.
+
+---
+
+## Update
+
+Run the new **Install CryptoBeat.pkg** and choose the same option as before (all users, or me only). It replaces the old version and starts the new one. You don't need to uninstall first. Your chosen symbol is kept.
+
+> **Switching from "all users" to "me only"?** Uninstall first (it needs your administrator password). Otherwise the old all-users copy stays on disk, unused. To remove it afterwards, run the "Installed for all users" command under **Uninstall**. Switching the other way around cleans up automatically.
+
+---
+
+## Uninstall
+
+1. Click the price in the menu bar
+2. Click the **🗑** trash icon in the bottom-left corner of the dropdown
+3. Click **Uninstall** (and enter your administrator password if you installed for all users)
+
+CryptoBeat disappears from the menu bar and is removed from your Mac. Its entry in Background App Activity disappears after you next log out and back in.
+
+Your settings file (about 64 KB, see *Where it's installed*) is kept, so a reinstall remembers your chosen symbol. To remove it too, run this in Terminal after uninstalling:
+
+```
+defaults delete com.crbeat.CryptoBeat
+```
+
+**If CryptoBeat isn't running** (for example, you quit it), run this in Terminal:
+
+Installed for all users:
+```
+sudo "/Library/Application Support/CryptoBeat.noindex/CryptoBeat.app/Contents/Resources/uninstall.sh" $(id -u)
+```
+
+Installed for me only:
+```
+~/Library/Application\ Support/CryptoBeat.noindex/CryptoBeat.app/Contents/Resources/uninstall.sh
+```
+
+---
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| "Install CryptoBeat.pkg" Not Opened | System Settings → Privacy & Security → **Open Anyway** (see Step 2) |
+| No "Open Anyway" button | Double-click the installer once first, then check Privacy & Security again within an hour |
+| No price in the menu bar after installing | Wait up to a minute. If it's still missing, log out and back in |
+| Price doesn't appear after login | Check CryptoBeat is switched on in Login Items → Background App Activity |
+| Menu bar is full and the price is hidden | Quit some other menu bar apps, or hold ⌘ and drag menu bar icons to make room |
+| "🚀 Offline" shown | No internet connection, and no price has been fetched yet |
+| ✈ shown before the price | No internet. The last known price is displayed |
+| Search box says *"Search is unavailable offline"* | No internet. Search comes back by itself when you're online again |
+| Prices in the dropdown look old | Only your chosen symbol updates every 10 seconds. Click **↻** to update the rest (see *How up to date the prices are*) |
+| A new coin or stock is missing from the list | The list updates every 24 hours. Click **↻** to update it now |
+| Uninstall didn't remove CryptoBeat | Run the Terminal command for your install type (see **Uninstall**). Details of the last attempt are in `/tmp/cryptobeat-uninstall-<number>.log` until the next restart |
+
+---
+
+## Viewing the logs
+
+CryptoBeat records every request it sends to Bybit. The messages go to the macOS system log, not to a file, so use the commands below in Terminal.
+
+> Type `/usr/bin/log` in full. In zsh (the default shell), plain `log` is a different command and fails with *"too many arguments"*.
+
+**Watch live** (press Ctrl+C to stop):
+
+```
+/usr/bin/log stream --level debug --style compact --predicate 'subsystem == "com.crbeat.CryptoBeat"'
+```
+
+Each request appears as one line, for example:
+
+```
+2026-12-02 18:35:44.604 Db CryptoBeat[3639:2936b9] [com.crbeat.CryptoBeat:network] GET tickers?category=spot&symbol=NVDAXUSDT
+```
+
+**Just the time and the request:**
+
+```
+/usr/bin/log stream --level debug --style compact --predicate 'subsystem == "com.crbeat.CryptoBeat"' | awk '/GET/ {print $2, $NF}'
+```
+
+**Save to a file** you can open with `cat`, `tail` or any text editor:
+
+```
+/usr/bin/log stream --level debug --style compact --predicate 'subsystem == "com.crbeat.CryptoBeat"' > ~/cryptobeat.log &
+tail -f ~/cryptobeat.log
+```
+
+Press Ctrl+C to stop `tail`, then run `kill %1` in the same window to stop saving. Delete `~/cryptobeat.log` when you no longer need it.
+
+What you should see:
+
+| When | Request |
+|---|---|
+| Every 10 seconds | `tickers?category=spot&symbol=…` for the selected symbol only |
+| Every 24 hours, and each time you click ↻ | `instruments-info?category=spot&limit=1000` then `tickers?category=spot` (all symbols) |
+| When you choose a symbol | `tickers?category=spot&symbol=…` for that symbol, straight away |
+| Opening or closing the dropdown, searching | Nothing |
+
+Notes:
+
+- Messages are shown only while a `log stream` command is running. macOS doesn't keep them, so you can't look up past requests afterwards
+- Only requests are logged. Clicks, menu bar changes and prices aren't
+- The uninstaller has its own log file: see **Troubleshooting**
+
+---
+
+## Where it's installed
+
+| What | Installed for all users | Installed for me only |
+|---|---|---|
+| App | `/Library/Application Support/CryptoBeat.noindex/CryptoBeat.app` | `~/Library/Application Support/CryptoBeat.noindex/CryptoBeat.app` |
+| Owned by | `root` (can't be modified without admin rights) | You |
+| Installer receipt | `pkgutil --pkgs` | `pkgutil --volume ~ --pkgs` |
+| Background agent | Inside the app, registered for your user account | Same |
+| Settings | `~/Library/Preferences/com.crbeat.CryptoBeat.plist`: your chosen symbol and the last downloaded list and prices (about 64 KB) | Same |
+
+The folder name ends in `.noindex` so Spotlight doesn't index it.
+
+> CryptoBeat is set up for the user who installed it. "All users" only means where the app is stored: other user accounts on the same Mac don't get it automatically.
+
+---
+
+## Data Source
+
+Prices come from the **Bybit Exchange API** (public endpoints, no account or API key needed):
+
+| Request | Used for | Size |
+|---|---|---|
+| `api.bybit.com/v5/market/tickers?category=spot&symbol=…` | Your chosen symbol, every 10 seconds | ~1 KB |
+| `api.bybit.com/v5/market/instruments-info?category=spot` | List of stocks and coins, every 24 hours or on ↻ | ~33 KB |
+| `api.bybit.com/v5/market/tickers?category=spot` | All prices, every 24 hours or on ↻ | ~53 KB |
+
+Names such as "Google" or "Bitcoin" come from a small list inside the app, because Bybit only provides codes. Symbols without a known name show their code.
+
+---
+
+*CryptoBeat — Built with Swift for macOS*
