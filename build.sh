@@ -22,7 +22,7 @@ set -euo pipefail
 
 APP_NAME="CryptoBeat"
 BUNDLE_ID="com.crbeat.CryptoBeat"
-VERSION="2.0"
+VERSION="${VERSION:-2.0}"                 # CI sets it from the tag (v2.1 -> 2.1)
 BUILD_NUMBER="$(date +%s)"           # seconds since 1970: unique per build, always increases
 MIN_MACOS="13.0"
 

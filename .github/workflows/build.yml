@@ -1,10 +1,12 @@
 # Builds CryptoBeat.dmg on every commit, using the same ./build.sh as locally.
-# The DMG is attached to each run: Actions tab -> the run -> "Artifacts".
+#   Every commit:      the DMG is attached to the run (Actions tab -> run -> Artifacts)
+#   Version tag (v*):  also publishes a GitHub Release with the DMG, e.g.
+#                        git tag v2.0 && git push origin v2.0
 
 name: Build
 
 on:
-  push:               # every commit, on every branch
+  push:               # every commit on every branch, and every tag
   pull_request:       # pull requests into this repository
   workflow_dispatch:  # "Run workflow" button on the Actions tab
 
@@ -13,14 +15,13 @@ concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
 
-permissions:
-  contents: read
-
 jobs:
   build:
     name: Build DMG
     runs-on: macos-15   # Apple Silicon; the app is still built for both arm64 and x86_64
     timeout-minutes: 20
+    permissions:
+      contents: write   # needed only by the release step (tags)
 
     steps:
       - name: Check out
@@ -33,7 +34,12 @@ jobs:
           swiftc --version
 
       - name: Build
-        run: ./build.sh
+        run: |
+          # On a version tag, the app's version comes from the tag (v2.1 -> 2.1)
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" == v* ]]; then
+            export VERSION="${GITHUB_REF_NAME#v}"
+          fi
+          ./build.sh
 
       - name: Check the DMG
         run: |
@@ -47,14 +53,35 @@ jobs:
           test -f "$MOUNT/README.md"
           hdiutil detach "$MOUNT"
 
-      - name: Name the download
-        id: info
-        run: echo "name=CryptoBeat-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
-
       - name: Upload DMG
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.info.outputs.name }}
+          name: CryptoBeat-${{ github.sha }}
           path: build/CryptoBeat.dmg
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish release
+        if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          NOTES="## Install
+
+          1. Download **CryptoBeat.dmg** below and open it
+          2. Double-click **Install CryptoBeat.pkg**
+          3. macOS blocks it the first time because CryptoBeat isn't signed with an Apple Developer certificate: open **System Settings → Privacy & Security** and click **Open Anyway**
+
+          Full instructions are in the README inside the DMG."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # Re-run of the same tag: replace the DMG
+            gh release upload "$TAG" build/CryptoBeat.dmg --clobber
+          else
+            gh release create "$TAG" build/CryptoBeat.dmg \
+              --title "CryptoBeat $TAG" \
+              --notes "$NOTES" \
+              --generate-notes \
+              --verify-tag
+          fi
