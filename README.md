@@ -98,7 +98,7 @@ Click the price in the menu bar. A dropdown opens:
 
 | Button | What it does |
 |---|---|
-| **↻** (right of the search box) | Updates the whole list now: all prices and any newly listed stocks or coins |
+| **↻** (right of the search box) | Updates the whole list now: all prices and any newly listed stocks or coins. Also checks for a new version of CryptoBeat |
 | **🗑** (bottom left) | Uninstalls CryptoBeat (asks first) |
 | **⏻** (bottom right) | Quits CryptoBeat until you next log in (asks first) |
 
@@ -152,7 +152,19 @@ It appears in the menu bar within a few seconds and still starts automatically a
 
 ## Update
 
-Run the new **Install CryptoBeat.pkg** and choose the same option as before (all users, or me only). It replaces the old version and starts the new one. You don't need to uninstall first. Your chosen symbol is kept.
+CryptoBeat checks for a new version when it starts (for example at login), once a day, and each time you click **↻**. When one is available, the dropdown shows it above the footer:
+
+1. Click the price in the menu bar
+2. Click **Update** next to *"CryptoBeat 2.1 is available"*
+3. A progress bar shows the download. CryptoBeat then checks that the download is genuine
+4. If you installed for all users, enter your administrator password. "Me only" installs don't ask
+5. The price disappears from the menu bar for a few seconds and comes back with the new version. Your chosen symbol is kept
+
+There is no Installer window and no "Open Anyway" step. Nothing is downloaded until you click **Update**.
+
+**Is it safe?** Every release is signed with a private key that only the CryptoBeat project has. CryptoBeat installs a download only if its signature matches the public key built into the app, for that exact version. A changed or replaced file is refused with *"The download isn't signed by CryptoBeat"*.
+
+**Updating by hand** works too: download the new `CryptoBeat.dmg` from the [Releases page](https://github.com/aslamanver/cryptobeat/releases/latest), run **Install CryptoBeat.pkg** and choose the same option as before. You don't need to uninstall first.
 
 > **Switching from "all users" to "me only"?** Uninstall first (it needs your administrator password). Otherwise the old all-users copy stays on disk, unused. To remove it afterwards, run the "Installed for all users" command under **Uninstall**. Switching the other way around cleans up automatically.
 
@@ -200,13 +212,16 @@ Installed for me only:
 | Search box says *"Search is unavailable offline"* | No internet. Search comes back by itself when you're online again |
 | Prices in the dropdown look old | Only your chosen symbol updates every 10 seconds. Click **↻** to update the rest (see *How up to date the prices are*) |
 | A new coin or stock is missing from the list | The list updates every 24 hours. Click **↻** to update it now |
+| A new version is out but **Update** isn't shown | CryptoBeat checks once a day. Click **↻** to check now. Versions before 2.1 can't update themselves: install the new version by hand once (see **Update**) |
+| *"The update didn't finish"* | Click **Try Again**. Details are in `/var/log/install.log`. If it keeps failing, update by hand (see **Update**) |
+| *"The download isn't signed by CryptoBeat"* | The download was changed or damaged on the way, so it wasn't installed. Try again later, or download the DMG from the Releases page |
 | Uninstall didn't remove CryptoBeat | Run the Terminal command for your install type (see **Uninstall**). Details of the last attempt are in `/tmp/cryptobeat-uninstall-<number>.log` until the next restart |
 
 ---
 
 ## Viewing the logs
 
-CryptoBeat records every request it sends to Bybit. The messages go to the macOS system log, not to a file, so use the commands below in Terminal.
+CryptoBeat records every request it sends to Bybit and GitHub. The messages go to the macOS system log, not to a file, so use the commands below in Terminal.
 
 > Type `/usr/bin/log` in full. In zsh (the default shell), plain `log` is a different command and fails with *"too many arguments"*.
 
@@ -244,6 +259,8 @@ What you should see:
 | Every 10 seconds | `tickers?category=spot&symbol=…` for the selected symbol only |
 | Every 24 hours, and each time you click ↻ | `instruments-info?category=spot&limit=1000` then `tickers?category=spot` (all symbols) |
 | When you choose a symbol | `tickers?category=spot&symbol=…` for that symbol, straight away |
+| When CryptoBeat starts, once a day, and each time you click ↻ | `https://api.github.com/repos/aslamanver/cryptobeat/releases/latest` (new version check) |
+| After you click **Update** | The download of `CryptoBeat.pkg` |
 | Opening or closing the dropdown, searching | Nothing |
 
 Notes:
@@ -263,6 +280,7 @@ Notes:
 | Installer receipt | `pkgutil --pkgs` | `pkgutil --volume ~ --pkgs` |
 | Background agent | Inside the app, registered for your user account | Same |
 | Settings | `~/Library/Preferences/com.crbeat.CryptoBeat.plist`: your chosen symbol and the last downloaded list and prices (about 64 KB) | Same |
+| Update download | `~/Library/Caches/com.crbeat.CryptoBeat/Update`, only while updating (deleted afterwards) | Same |
 
 The folder name ends in `.noindex` so Spotlight doesn't index it.
 
@@ -281,6 +299,36 @@ Prices come from the **Bybit Exchange API** (public endpoints, no account or API
 | `api.bybit.com/v5/market/tickers?category=spot` | All prices, every 24 hours or on ↻ | ~53 KB |
 
 Names such as "Google" or "Bitcoin" come from a small list inside the app, because Bybit only provides codes. Symbols without a known name show their code.
+
+New versions are checked on **GitHub** (no account needed):
+
+| Request | Used for | Size |
+|---|---|---|
+| `api.github.com/repos/aslamanver/cryptobeat/releases/latest` | New version check: at start, once a day, or on ↻ | ~10 KB |
+| `CryptoBeat.pkg` and `CryptoBeat.pkg.sig` from the release | Only after you click **Update** | ~5 MB |
+
+Like Bybit, GitHub sees your IP address. No cookies are stored and nothing about you or your Mac is sent.
+
+---
+
+## Publishing a release
+
+*For maintainers.* Releases are built by GitHub Actions when a version tag is pushed:
+
+```
+git tag -m "CryptoBeat 2.1" v2.1
+git push origin v2.1
+```
+
+The release gets `CryptoBeat.dmg` for new installs, plus `CryptoBeat.pkg` and `CryptoBeat.pkg.sig`, which installed copies update from.
+
+**Signing key (one-time setup).** The app accepts only updates signed with the private key that matches `update-public-key.txt`. The private key is stored as the repository secret `UPDATE_SIGNING_KEY` (Settings → Secrets and variables → Actions). Releases fail without it.
+
+```
+gh secret set UPDATE_SIGNING_KEY --repo aslamanver/cryptobeat < ~/.config/cryptobeat/update-signing-key
+```
+
+Keep a backup of the private key somewhere safe, such as a password manager. Never commit it. If it's lost, installed copies can't update automatically any more: create a new key pair with `swift scripts/update-signing.swift generate <file>`, commit the new `update-public-key.txt`, and ask users to install the next version by hand once.
 
 ---
 

@@ -12,6 +12,11 @@
 #
 # Uninstall: the trash icon in the app's dropdown (click the price in the menu bar).
 #
+# Updates: the app installs new GitHub releases itself. It only accepts an
+# installer signed with the private key that matches update-public-key.txt.
+# With UPDATE_SIGNING_KEY set (GitHub Actions secret), this script also writes
+# build/CryptoBeat.pkg + build/CryptoBeat.pkg.sig for the release.
+#
 # Usage:  ./build.sh                 full build: app, installer, DMG
 #         ./build.sh --compile-only  only compile the Swift code (used by CI on commits)
 # Needs:  Xcode Command Line Tools. Optional icon.png (1024x1024) next to this script.
@@ -53,6 +58,8 @@ SRC_DIR="$PWD"
 SOURCE="$SRC_DIR/$APP_NAME.swift"
 ICON_SRC="$SRC_DIR/icon.png"
 README_SRC="$SRC_DIR/README.md"
+UPDATE_KEY_FILE="$SRC_DIR/update-public-key.txt"   # public key for update signatures
+SIGNING_TOOL="$SRC_DIR/scripts/update-signing.swift"
 
 BUILD="$SRC_DIR/build"
 WORK="$BUILD/work"
@@ -64,6 +71,8 @@ COMPONENT_PKG="$WORK/$APP_NAME-component.pkg"
 INSTALLER_PKG_NAME="Install $APP_NAME.pkg"
 DMG_STAGING="$WORK/dmg"
 DMG="$BUILD/$APP_NAME.dmg"
+UPDATE_PKG="$BUILD/$APP_NAME.pkg"          # release asset the app updates from
+UPDATE_SIG="$BUILD/$APP_NAME.pkg.sig"
 
 step() { echo "==> $*"; }
 
@@ -118,6 +127,17 @@ lipo -create "$WORK/$APP_NAME-arm64" "$WORK/$APP_NAME-x86_64" \
 
 step "Creating app bundle"
 
+# Public key the app checks update signatures with. Without it, the app
+# doesn't offer updates.
+UPDATE_PUBLIC_KEY=""
+if [[ -f "$UPDATE_KEY_FILE" ]]; then
+    UPDATE_PUBLIC_KEY="$(tr -d '[:space:]' < "$UPDATE_KEY_FILE")"
+    [[ "$UPDATE_PUBLIC_KEY" =~ ^[A-Za-z0-9+/]{43}=$ ]] || {
+        echo "Invalid public key in $UPDATE_KEY_FILE" >&2; exit 1; }
+else
+    echo "    (no update-public-key.txt: this build won't offer updates)"
+fi
+
 # LSUIElement: menu bar only, no Dock icon, no app menu
 cat > "$APP/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -135,6 +155,7 @@ cat > "$APP/Contents/Info.plist" <<EOF
     <key>LSMinimumSystemVersion</key><string>$MIN_MACOS</string>
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
+    <key>CryptoBeatUpdateKey</key><string>$UPDATE_PUBLIC_KEY</string>
 </dict>
 </plist>
 EOF
@@ -230,6 +251,40 @@ exit 0
 EOF
 chmod 755 "$APP/Contents/Resources/uninstall.sh"
 bash -n "$APP/Contents/Resources/uninstall.sh"
+
+# Updater, started by the app (detached) after it downloaded an update and
+# checked its signature: as root for an "all users" install (password
+# dialog), as the user for a "just me" install.
+# Arguments: <downloaded pkg> <its SHA-256, already signature-checked>
+# The installer's preinstall stops the app, its postinstall opens the new one.
+cat > "$APP/Contents/Resources/update.sh" <<'EOF'
+#!/bin/bash
+pkg="$1"
+expected="$2"
+log() { /usr/bin/logger -t CryptoBeat "update: $*"; }
+
+[[ -f "$pkg" && "$expected" =~ ^[0-9a-f]{64}$ ]] || { log "bad arguments"; exit 1; }
+
+# The download folder is writable by the user: install from a private copy,
+# and check that copy is exactly the signed file
+work="$(mktemp -d)" || exit 1
+trap 'rm -rf "$work"' EXIT
+cp "$pkg" "$work/update.pkg" || { log "copy failed"; exit 1; }
+rm -f "$pkg"
+actual="$(/usr/bin/shasum -a 256 "$work/update.pkg" | awk '{print $1}')"
+[[ "$actual" == "$expected" ]] || { log "checksum mismatch, not installing"; exit 1; }
+
+if [[ $EUID -eq 0 ]]; then target="/"; else target="CurrentUserHomeDirectory"; fi
+
+# Let the app finish showing "Installing…"
+sleep 1
+/usr/sbin/installer -pkg "$work/update.pkg" -target "$target"
+status=$?
+log "installer finished with status $status"
+exit $status
+EOF
+chmod 755 "$APP/Contents/Resources/update.sh"
+bash -n "$APP/Contents/Resources/update.sh"
 
 # Ad-hoc signature (no Apple Developer ID). Must be last change to the bundle.
 # Strip extended attributes first (quarantine etc.). macOS's protected
@@ -416,6 +471,19 @@ productbuild \
     --resources "$RESOURCES" \
     "$DMG_STAGING/$INSTALLER_PKG_NAME" >/dev/null
 
+# Update files for the GitHub release: the same installer, plus its signature
+cp "$DMG_STAGING/$INSTALLER_PKG_NAME" "$UPDATE_PKG"
+if [[ -n "${UPDATE_SIGNING_KEY:-}" ]]; then
+    step "Signing the update"
+    [[ -n "$UPDATE_PUBLIC_KEY" ]] || { echo "update-public-key.txt is missing" >&2; exit 1; }
+    swift "$SIGNING_TOOL" sign "$UPDATE_PKG" "$VERSION" > "$UPDATE_SIG"
+    # Catch a signing key that doesn't match the public key in the app
+    swift "$SIGNING_TOOL" verify "$UPDATE_PKG" "$VERSION" "$UPDATE_SIG" "$UPDATE_KEY_FILE" >/dev/null || {
+        echo "UPDATE_SIGNING_KEY doesn't match update-public-key.txt" >&2; exit 1; }
+else
+    echo "    (UPDATE_SIGNING_KEY not set: $APP_NAME.pkg is not signed for updates)"
+fi
+
 # ---------------------------------------------------------------------------
 # 7. DMG
 # ---------------------------------------------------------------------------
@@ -450,4 +518,5 @@ rm -rf "$WORK"
 
 step "Done"
 echo "    $DMG"
+if [[ -f "$UPDATE_SIG" ]]; then echo "    $UPDATE_PKG (+ .sig, for the release)"; fi
 echo "    Version $VERSION (build $BUILD_NUMBER)"

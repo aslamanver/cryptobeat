@@ -7,11 +7,12 @@
 //  crypto. Search only works while online. The chosen symbol is remembered.
 //
 //  Runs as a background agent (SMAppService) that starts at login. Built and
-//  packaged by build.sh.
+//  packaged by build.sh. Updates itself from GitHub Releases (see Updater).
 //
 
 import SwiftUI
 import Combine
+import CryptoKit
 import Network
 import ServiceManagement
 import os
@@ -323,6 +324,387 @@ final class MarketStore: ObservableObject {
 // @MainActor methods, so sharing the store with those closures is safe.
 extension MarketStore: @unchecked Sendable {}
 
+// MARK: - Updates (GitHub Releases)
+
+/// Checks GitHub for a newer release and installs it on request:
+///   Check: once a day and on Refresh, one small request to the GitHub API.
+///   Update (only when the user clicks it): download CryptoBeat.pkg with a
+///     progress bar, check its Ed25519 signature against the public key built
+///     into the app (Info.plist CryptoBeatUpdateKey), then run the installer.
+///     The installer stops this copy and opens the new version.
+/// An installer is never run without a valid signature for that exact
+/// version, so a tampered or replaced download can't be installed.
+@MainActor
+final class Updater: ObservableObject {
+
+    enum State: Equatable {
+        case idle
+        case available(version: String)
+        case downloading(version: String, received: Int64, total: Int64)
+        case verifying(version: String)
+        case installing(version: String)
+        case failed(version: String, message: String)
+    }
+
+    @Published private(set) var state: State = .idle
+
+    static let releasesURL = URL(string: "https://api.github.com/repos/aslamanver/cryptobeat/releases/latest")!
+    static let checkInterval: TimeInterval = 24 * 60 * 60
+    static let pkgAsset = "CryptoBeat.pkg"
+    static let signatureAsset = "CryptoBeat.pkg.sig"
+    /// If the installer hasn't replaced this copy by then, something went wrong
+    static let installTimeout: TimeInterval = 120
+
+    private struct Release {
+        let version: String
+        let pkgURL: URL
+        let pkgSize: Int64
+        let signatureURL: URL
+    }
+
+    private enum Keys {
+        static let lastCheck = "lastUpdateCheck"
+        /// Testing only: a JSON file in the GitHub release format to use
+        /// instead of GitHub. Updates must still be signed with the real key.
+        static let feedOverride = "updateFeedURL"
+    }
+
+    private struct UpdateError: LocalizedError {
+        let errorDescription: String?
+        init(_ message: String) { errorDescription = message }
+    }
+
+    let currentVersion: String
+    private let publicKey: Curve25519.Signing.PublicKey?
+    private var release: Release?
+    private var timer: Timer?
+    private var isChecking = false
+    private let log = Logger(subsystem: "com.crbeat.CryptoBeat", category: "update")
+    private let session: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.httpCookieAcceptPolicy = .never
+        config.httpShouldSetCookies = false
+        config.urlCache = nil
+        config.timeoutIntervalForResource = 600
+        return URLSession(configuration: config)
+    }()
+
+    /// ~/Library/Caches/com.crbeat.CryptoBeat/Update (removed at every start)
+    private var downloadFolder: URL {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("com.crbeat.CryptoBeat/Update", isDirectory: true)
+    }
+
+    init() {
+        let info = Bundle.main.infoDictionary
+        currentVersion = info?["CFBundleShortVersionString"] as? String ?? "0"
+        // No key (e.g. a local build without update-public-key.txt): updates off
+        if let text = info?["CryptoBeatUpdateKey"] as? String,
+           let raw = Data(base64Encoded: text) {
+            publicKey = try? Curve25519.Signing.PublicKey(rawRepresentation: raw)
+        } else {
+            publicKey = nil
+        }
+    }
+
+    func start() {
+        guard publicKey != nil else { return }
+        // Leftover from an earlier update
+        try? FileManager.default.removeItem(at: downloadFolder)
+        timer = Timer.scheduledTimer(withTimeInterval: 60 * 60, repeats: true) { [weak self] _ in
+            Task { @MainActor in await self?.check(force: false) }
+        }
+        // Check at every start (login, after an install). Not limited to once
+        // a day: the copy opened by the installer hands over to the agent, so
+        // the agent must find the update itself.
+        Task { await check(force: true) }
+    }
+
+    /// force: at start and on Refresh. Otherwise only when 24 hours have passed.
+    func check(force: Bool) async {
+        guard publicKey != nil, !isChecking else { return }
+        switch state {
+        case .idle, .available, .failed: break
+        default: return   // an update is in progress
+        }
+        let defaults = UserDefaults.standard
+        if !force, let last = defaults.object(forKey: Keys.lastCheck) as? Date,
+           Date().timeIntervalSince(last) < Self.checkInterval { return }
+
+        isChecking = true
+        defer { isChecking = false }
+
+        var url = Self.releasesURL
+        if let custom = defaults.string(forKey: Keys.feedOverride), let customURL = URL(string: custom) {
+            url = customURL
+        }
+        log.debug("GET \(url.absoluteString, privacy: .public)")
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        request.setValue("CryptoBeat", forHTTPHeaderField: "User-Agent")
+        guard let (data, response) = try? await session.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let tag = json["tag_name"] as? String else { return }   // offline etc.: try later
+        defaults.set(Date(), forKey: Keys.lastCheck)
+
+        let version = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
+        let assets = json["assets"] as? [[String: Any]] ?? []
+        func asset(_ name: String) -> (URL, Int64)? {
+            guard let item = assets.first(where: { $0["name"] as? String == name }),
+                  let link = item["browser_download_url"] as? String,
+                  let assetURL = URL(string: link) else { return nil }
+            return (assetURL, (item["size"] as? NSNumber)?.int64Value ?? 0)
+        }
+        // Releases without a signed installer can't be installed automatically
+        guard Self.isVersion(version, newerThan: currentVersion),
+              let pkg = asset(Self.pkgAsset), let signature = asset(Self.signatureAsset) else {
+            release = nil
+            state = .idle
+            return
+        }
+        release = Release(version: version, pkgURL: pkg.0, pkgSize: pkg.1, signatureURL: signature.0)
+        state = .available(version: version)
+        log.debug("Update available: \(version, privacy: .public)")
+    }
+
+    /// "2.10" > "2.9", "2.1" > "2.0.9", "2.1" == "2.1.0"
+    static func isVersion(_ a: String, newerThan b: String) -> Bool {
+        let x = a.split(separator: ".").map { Int($0) ?? 0 }
+        let y = b.split(separator: ".").map { Int($0) ?? 0 }
+        for i in 0..<max(x.count, y.count) {
+            let p = i < x.count ? x[i] : 0, q = i < y.count ? y[i] : 0
+            if p != q { return p > q }
+        }
+        return false
+    }
+
+    /// Download, verify and install (the user clicked Update)
+    func install() async {
+        guard let release, let publicKey else { return }
+        switch state {
+        case .available, .failed: break
+        default: return
+        }
+        let version = release.version
+        let pkg = downloadFolder.appendingPathComponent(Self.pkgAsset)
+        do {
+            state = .downloading(version: version, received: 0, total: release.pkgSize)
+            try await download(release.pkgURL, to: pkg, expectedSize: release.pkgSize, version: version)
+
+            state = .verifying(version: version)
+            let hash = try await verify(pkg, version: version,
+                                        signatureURL: release.signatureURL, key: publicKey)
+
+            // The password dialog (all users install) appears here
+            guard try runInstaller(pkg: pkg, hash: hash, version: version) else {
+                try? FileManager.default.removeItem(at: downloadFolder)
+                state = .available(version: version)   // cancelled
+                return
+            }
+            state = .installing(version: version)
+            log.debug("Installing \(version, privacy: .public)")
+
+            // The installer now stops this copy and opens the new version
+            try? await Task.sleep(nanoseconds: UInt64(Self.installTimeout * 1_000_000_000))
+            state = .failed(version: version,
+                            message: "The update didn't finish. Details are in /var/log/install.log.")
+        } catch {
+            try? FileManager.default.removeItem(at: downloadFolder)
+            log.error("Update failed: \(error.localizedDescription, privacy: .public)")
+            state = .failed(version: version, message: error.localizedDescription)
+        }
+    }
+
+    /// Downloads with progress (shown in the dropdown)
+    private func download(_ url: URL, to destination: URL, expectedSize: Int64, version: String) async throws {
+        let fm = FileManager.default
+        try fm.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? fm.removeItem(at: destination)
+        log.debug("GET \(url.absoluteString, privacy: .public)")
+
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
+        request.setValue("CryptoBeat", forHTTPHeaderField: "User-Agent")
+
+        let box = TaskBox()
+        let progress = Timer.scheduledTimer(withTimeInterval: 0.15, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, let task = box.task,
+                      case .downloading = self.state else { return }
+                let total = task.countOfBytesExpectedToReceive > 0 ? task.countOfBytesExpectedToReceive : expectedSize
+                self.state = .downloading(version: version, received: task.countOfBytesReceived, total: total)
+            }
+        }
+        defer { progress.invalidate() }
+
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            let task = session.downloadTask(with: request) { file, response, error in
+                if let error { return continuation.resume(throwing: error) }
+                guard let file, (response as? HTTPURLResponse)?.statusCode == 200 else {
+                    return continuation.resume(throwing: UpdateError("The download failed. Please try again."))
+                }
+                // The temporary file is deleted when this returns: move it now
+                do {
+                    try FileManager.default.moveItem(at: file, to: destination)
+                    continuation.resume()
+                } catch {
+                    continuation.resume(throwing: error)
+                }
+            }
+            box.task = task
+            task.resume()
+        }
+    }
+
+    /// Returns the installer's SHA-256 (hex) if its signature is valid
+    private func verify(_ pkg: URL, version: String, signatureURL: URL,
+                        key: Curve25519.Signing.PublicKey) async throws -> String {
+        var request = URLRequest(url: signatureURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
+        request.setValue("CryptoBeat", forHTTPHeaderField: "User-Agent")
+        guard let (data, response) = try? await session.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let signature = Data(base64Encoded: String(decoding: data, as: UTF8.self)
+                                    .trimmingCharacters(in: .whitespacesAndNewlines)) else {
+            throw UpdateError("Couldn't download the update's signature. Please try again.")
+        }
+        let contents = try Data(contentsOf: pkg, options: .mappedIfSafe)
+        let hash = SHA256.hash(data: contents).map { String(format: "%02x", $0) }.joined()
+        guard key.isValidSignature(signature, for: Self.signedMessage(version: version, hash: hash)) else {
+            throw UpdateError("The download isn't signed by CryptoBeat, so it wasn't installed.")
+        }
+        return hash
+    }
+
+    /// Must match scripts/update-signing.swift
+    static func signedMessage(version: String, hash: String) -> Data {
+        Data("CryptoBeat \(version)\n\(hash)\n".utf8)
+    }
+
+    /// Starts Contents/Resources/update.sh, detached from this app (the
+    /// installer stops this app). It copies the installer to a private
+    /// folder, checks the SHA-256 again (the download folder is writable by
+    /// the user) and runs it: as root for an "all users" install (password
+    /// dialog), as the user for a "me only" install.
+    /// Returns false if the user cancelled the password dialog.
+    private func runInstaller(pkg: URL, hash: String, version: String) throws -> Bool {
+        guard let script = Bundle.main.path(forResource: "update", ofType: "sh") else {
+            throw UpdateError("The updater is missing from this copy of CryptoBeat.")
+        }
+        let userInstall = Bundle.main.bundlePath.hasPrefix(NSHomeDirectory() + "/")
+
+        if userInstall {
+            let launcher = Process()
+            launcher.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
+            launcher.arguments = ["-e", Detach.perl, "/bin/bash", script, pkg.path, hash]
+            try launcher.run()
+            launcher.waitUntilExit()
+            return true
+        }
+
+        // As root. Paths are fixed by the app; refuse anything that could
+        // break the quoting.
+        let unsafe = CharacterSet(charactersIn: "'\"\\")
+        guard script.rangeOfCharacter(from: unsafe) == nil, pkg.path.rangeOfCharacter(from: unsafe) == nil else {
+            throw UpdateError("Unexpected characters in the install path.")
+        }
+        let command = "/usr/bin/perl -e '\(Detach.perl)' /bin/bash '\(script)' '\(pkg.path)' \(hash)"
+        let source = """
+        do shell script "\(command)" ¬
+            with prompt "CryptoBeat wants to install version \(version)." with administrator privileges
+        """
+        NSApp.activate(ignoringOtherApps: true)
+        var error: NSDictionary?
+        NSAppleScript(source: source)?.executeAndReturnError(&error)
+        if let error {
+            // -128 = user clicked Cancel in the password dialog
+            if (error[NSAppleScript.errorNumber] as? Int) == -128 { return false }
+            throw UpdateError(error[NSAppleScript.errorMessage] as? String ?? "Couldn't start the installer.")
+        }
+        return true
+    }
+}
+
+/// Holds the download task for the progress timer
+private final class TaskBox: @unchecked Sendable {
+    var task: URLSessionTask?
+}
+
+/// Starts a command in its own session (setsid): when the app exits, launchd
+/// kills everything left in the agent's process group, which would otherwise
+/// include the command. Synchronous: the launcher returns only after the child
+/// has called setsid(), so exiting right after can't kill it.
+/// Usage: perl -e Detach.perl <command> <args...>
+enum Detach {
+    static let perl = "use POSIX; pipe(R, W); if (fork()) { close W; <R>; exit 0 } "
+        + "close R; POSIX::setsid(); open STDIN, q(</dev/null); "
+        + "open STDOUT, q(>/dev/null); open STDERR, q(>&STDOUT); close W; exec @ARGV"
+}
+
+/// Shown above the footer while an update is available or being installed
+struct UpdateBanner: View {
+
+    @ObservedObject var updater: Updater
+
+    var body: some View {
+        Group {
+            switch updater.state {
+            case .idle:
+                EmptyView()
+            case .available(let version):
+                HStack(spacing: 8) {
+                    Image(systemName: "arrow.down.circle.fill").foregroundColor(.accentColor)
+                    Text("CryptoBeat \(version) is available")
+                    Spacer()
+                    Button("Update") { Task { await updater.install() } }
+                        .controlSize(.small)
+                }
+            case .downloading(let version, let received, let total):
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text("Downloading CryptoBeat \(version)…")
+                        Spacer()
+                        Text(total > 0 ? "\(Self.size(received)) of \(Self.size(total))" : Self.size(received))
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
+                    ProgressView(value: total > 0 ? min(Double(received) / Double(total), 1) : 0)
+                }
+            case .verifying(let version):
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Checking CryptoBeat \(version)…")
+                    Spacer()
+                }
+            case .installing(let version):
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Installing CryptoBeat \(version)…")
+                        Text("It reopens by itself in a few seconds.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                }
+            case .failed(_, let message):
+                HStack(spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundColor(.orange)
+                    Text(message).font(.caption).lineLimit(3)
+                    Spacer()
+                    Button("Try Again") { Task { await updater.install() } }
+                        .controlSize(.small)
+                }
+            }
+        }
+        .font(.system(size: 12))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+    }
+
+    static func size(_ bytes: Int64) -> String {
+        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+    }
+}
+
 // MARK: - Formatting
 
 enum Format {
@@ -370,6 +752,7 @@ struct PickerView: View {
 
     @ObservedObject var store: MarketStore
     @ObservedObject var state: PickerState
+    @ObservedObject var updater: Updater
     let version: String
     let onSelect: (Instrument) -> Void
     let onRefresh: () -> Void
@@ -388,6 +771,10 @@ struct PickerView: View {
                 offlineView
             }
             Divider()
+            if updater.state != .idle {
+                UpdateBanner(updater: updater)
+                Divider()
+            }
             footer
         }
         .frame(width: 380, height: 460)
@@ -417,7 +804,7 @@ struct PickerView: View {
             Button(action: onRefresh) { Label("Refresh", systemImage: "arrow.clockwise") }
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
-                .help("Update all prices in this list")
+                .help("Update all prices in this list and check for a new version")
                 .padding(.leading, 8)   // gap from the clear (x) button
         }
         .padding(.horizontal, 12)
@@ -575,6 +962,7 @@ class MenuBarManager: NSObject, NSApplicationDelegate {
 
     let store = MarketStore()
     let pickerState = PickerState()
+    let updater = MainActor.assumeIsolated { Updater() }
     let popover = NSPopover()
     var keyMonitor: Any?
     var subscriptions = Set<AnyCancellable>()
@@ -644,7 +1032,10 @@ class MenuBarManager: NSObject, NSApplicationDelegate {
             .sink { [weak self] _ in self?.updateTitle() }
             .store(in: &subscriptions)
 
-        Task { @MainActor in store.start() }
+        Task { @MainActor in
+            store.start()
+            updater.start()
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -672,11 +1063,16 @@ class MenuBarManager: NSObject, NSApplicationDelegate {
         let view = PickerView(
             store: store,
             state: pickerState,
+            updater: updater,
             version: version,
             onSelect: { [weak self] item in self?.select(item) },
             onRefresh: { [weak self] in
                 guard let self else { return }
-                Task { @MainActor in await self.store.refreshAll() }
+                Task { @MainActor in
+                    async let prices: Void = self.store.refreshAll()
+                    async let update: Void = self.updater.check(force: true)
+                    _ = await (prices, update)
+                }
             },
             onUninstall: { [weak self] in
                 self?.popover.performClose(nil)
@@ -892,19 +1288,11 @@ class MenuBarManager: NSObject, NSApplicationDelegate {
             return
         }
 
-        // Run the script in its own session (setsid): when this app exits,
-        // launchd kills everything left in the agent's process group, which
-        // would otherwise include the uninstaller. The detach is synchronous:
-        // the launcher returns only after the child has called setsid(), so
-        // exiting right after can't kill it.
-        let detach = "use POSIX; pipe(R, W); if (fork()) { close W; <R>; exit 0 } "
-            + "close R; POSIX::setsid(); open STDIN, q(</dev/null); "
-            + "open STDOUT, q(>/dev/null); open STDERR, q(>&STDOUT); close W; exec @ARGV"
-
+        // Detached from this app (see Detach), so it survives the app exiting
         if userInstall {
             let launcher = Process()
             launcher.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
-            launcher.arguments = ["-e", detach, "/bin/bash", script, String(getuid())]
+            launcher.arguments = ["-e", Detach.perl, "/bin/bash", script, String(getuid())]
             do {
                 try launcher.run()
                 launcher.waitUntilExit()
@@ -914,7 +1302,7 @@ class MenuBarManager: NSObject, NSApplicationDelegate {
             }
         } else {
             // As root. The path is fixed and contains no quotes.
-            let command = "/usr/bin/perl -e '\(detach)' /bin/bash '\(script)' \(getuid())"
+            let command = "/usr/bin/perl -e '\(Detach.perl)' /bin/bash '\(script)' \(getuid())"
             let source = """
             do shell script "\(command)" ¬
                 with prompt "CryptoBeat wants to uninstall itself." with administrator privileges

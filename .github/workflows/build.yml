@@ -1,6 +1,10 @@
 # Every commit / pull request:  compile the Swift code only (fast check, no DMG)
 # Version tag (v*):             full build (app, installer, DMG) + GitHub Release
 #                                 git tag -m "CryptoBeat 2.1" v2.1 && git push origin v2.1
+#
+# Releases need the repository secret UPDATE_SIGNING_KEY (Settings > Secrets
+# and variables > Actions): it signs CryptoBeat.pkg, which installed apps
+# download to update themselves. See "Publishing a release" in README.md.
 
 name: Build
 
@@ -54,10 +58,19 @@ jobs:
           sw_vers
           swiftc --version
 
-      - name: Build
+      - name: Build and sign
         env:
           TAG: ${{ github.ref_name }}
-        run: VERSION="${TAG#v}" ./build.sh   # v2.1 -> version 2.1
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$UPDATE_SIGNING_KEY" ]]; then
+            echo "::error::The UPDATE_SIGNING_KEY secret is missing, so installed apps couldn't update to this release."
+            exit 1
+          fi
+          VERSION="${TAG#v}" ./build.sh   # v2.1 -> version 2.1
+          test -s build/CryptoBeat.pkg
+          test -s build/CryptoBeat.pkg.sig
 
       - name: Check the DMG
         run: |
@@ -83,12 +96,16 @@ jobs:
           2. Double-click **Install CryptoBeat.pkg**
           3. macOS blocks it the first time because CryptoBeat isn't signed with an Apple Developer certificate: open **System Settings → Privacy & Security** and click **Open Anyway**
 
-          Full instructions are in the README inside the DMG."
+          Full instructions are in the README inside the DMG.
+
+          Already installed? CryptoBeat offers this update in its dropdown: click **Update**.
+          (CryptoBeat.pkg and CryptoBeat.pkg.sig are the files it updates from.)"
+          FILES=(build/CryptoBeat.dmg build/CryptoBeat.pkg build/CryptoBeat.pkg.sig)
           if gh release view "$TAG" >/dev/null 2>&1; then
-            # Re-run of the same tag: replace the DMG
-            gh release upload "$TAG" build/CryptoBeat.dmg --clobber
+            # Re-run of the same tag: replace the files
+            gh release upload "$TAG" "${FILES[@]}" --clobber
           else
-            gh release create "$TAG" build/CryptoBeat.dmg \
+            gh release create "$TAG" "${FILES[@]}" \
               --title "CryptoBeat $TAG" \
               --notes "$NOTES" \
               --generate-notes \
