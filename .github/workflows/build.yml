@@ -1,4 +1,6 @@
-# Every commit / pull request:  compile the Swift code only (fast check, no DMG)
+# Commit / pull request that changes a .swift or .sh file (or this workflow):
+#                               compile the Swift code only (fast check, no DMG).
+#                               Other changes (README, screenshots…) run nothing.
 # Version tag (v*):             full build (app, installer, DMG) + GitHub Release
 #                                 git tag -m "CryptoBeat 2.1" v2.1 && git push origin v2.1
 #
@@ -10,9 +12,17 @@ name: Build
 
 on:
   push:
-    branches: ["**"]  # every commit on every branch
+    branches: ["**"]  # commits on every branch...
+    paths:            # ...only when they change code. GitHub ignores paths
+      - "**.swift"    # for tag pushes, so version tags always build.
+      - "**.sh"
+      - ".github/workflows/build.yml"
     tags: ["v*"]      # version tags
-  pull_request:       # pull requests into this repository
+  pull_request:       # pull requests into this repository, same paths
+    paths:
+      - "**.swift"
+      - "**.sh"
+      - ".github/workflows/build.yml"
   workflow_dispatch:  # "Run workflow" button on the Actions tab (compile check)
 
 # A newer commit on the same branch cancels the check still running for an older one
