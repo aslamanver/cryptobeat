@@ -212,7 +212,7 @@ Installed for me only:
 | Search box says *"Search is unavailable offline"* | No internet. Search comes back by itself when you're online again |
 | Prices in the dropdown look old | Only your chosen symbol updates every 10 seconds. Click **↻** to update the rest (see *How up to date the prices are*) |
 | A new coin or stock is missing from the list | The list updates every 24 hours. Click **↻** to update it now |
-| A new version is out but **Update** isn't shown | CryptoBeat checks once a day. Click **↻** to check now. Versions before 2.1 can't update themselves: install the new version by hand once (see **Update**) |
+| A new version is out but **Update** isn't shown | CryptoBeat checks when it starts and once a day. Click **↻** to check now. Versions before 2.1 can't update themselves: install the new version by hand once (see **Update**) |
 | *"The update didn't finish"* | Click **Try Again**. Details are in `/var/log/install.log`. If it keeps failing, update by hand (see **Update**) |
 | *"The download isn't signed by CryptoBeat"* | The download was changed or damaged on the way, so it wasn't installed. Try again later, or download the DMG from the Releases page |
 | Uninstall didn't remove CryptoBeat | Run the Terminal command for your install type (see **Uninstall**). Details of the last attempt are in `/tmp/cryptobeat-uninstall-<number>.log` until the next restart |
@@ -300,7 +300,7 @@ Prices come from the **Bybit Exchange API** (public endpoints, no account or API
 
 Names such as "Google" or "Bitcoin" come from a small list inside the app, because Bybit only provides codes. Symbols without a known name show their code.
 
-New versions are checked on **GitHub** (no account needed):
+New versions are checked on **GitHub** (no account needed) when CryptoBeat starts, once a day, and each time you click ↻:
 
 | Request | Used for | Size |
 |---|---|---|
