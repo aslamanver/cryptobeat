@@ -4,7 +4,7 @@ CryptoBeat shows a live stock or crypto price from Bybit in your menu bar. Click
 
 It has no window and no Dock icon, and it doesn't appear in Applications, Launchpad or Spotlight. It lives only in the menu bar.
 
-<img src="demo/screenshot-btc.png" width="420" alt="CryptoBeat: live price in the menu bar and the dropdown to search and choose stocks and crypto">
+<img src="docs/demo/screenshot-btc.png" width="420" alt="CryptoBeat: live price in the menu bar and the dropdown to search and choose stocks and crypto">
 
 ---
 
@@ -69,7 +69,7 @@ Click **Continue** → **Install** (enter your administrator password if asked),
 
 That's it. The price appears in your menu bar within a few seconds:
 
-<img src="demo/screenshot-spcx.png" width="520" alt="Menu bar showing 🚀 SPCX $139.85 😊1.40%">
+<img src="docs/demo/screenshot-spcx.png" width="520" alt="Menu bar showing 🚀 SPCX $139.85 😊1.40%">
 
 It starts with SpaceX (SPCX). Click the price to choose something else.
 
@@ -83,7 +83,7 @@ You can eject and delete the DMG afterwards.
 
 The menu bar shows the symbol you chose, its price and its 24-hour change. For example, with Bitcoin chosen:
 
-<img src="demo/screenshot-btc.png" width="500" alt="Menu bar showing 🚀 BTC $59,817 😭1.46%">
+<img src="docs/demo/screenshot-btc.png" width="500" alt="Menu bar showing 🚀 BTC $59,817 😭1.46%">
 
 😊 means the price is up over the last 24 hours, 😭 means it's down. It updates every **10 seconds**.
 
@@ -91,7 +91,7 @@ The menu bar shows the symbol you chose, its price and its 24-hour change. For e
 
 Click the price in the menu bar. A dropdown opens:
 
-<img src="demo/screenshot-options.png" width="420" alt="CryptoBeat dropdown: search box, stocks and crypto with prices and 24-hour change">
+<img src="docs/demo/screenshot-options.png" width="420" alt="CryptoBeat dropdown: search box, stocks and crypto with prices and 24-hour change">
 
 - **Search**: type a name or code, for example `goo`, `tesla`, `btc` or `bitcoin`
 - **Choose**: click a row, or use **↑ ↓** and press **Return**. **Esc** closes the dropdown
