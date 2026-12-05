@@ -447,34 +447,49 @@
 
 <script>
   // Light haptic tap when a link, button or FAQ question is tapped on a phone.
-  //   iPhone (Safari, iOS 18+): Safari has no vibration API, but toggling a
-  //     <input type="checkbox" switch> plays the system switch haptic, so a
-  //     hidden one is toggled for each tap.
-  //   Android: the standard vibration API.
-  // Does nothing on computers or where neither is available.
+  //
+  // iPhone (Safari, iOS 17.4+): Safari has no vibration API, but toggling a
+  //   <input type="checkbox" switch> plays the system switch haptic. iOS only
+  //   allows it for a real tap, not a click made by code, so each tappable
+  //   element gets an invisible label on top of it, wired to a hidden switch:
+  //   the finger taps the label, the switch toggles, the phone taps back.
+  //   Because the tap lands on the label, the element itself is then clicked
+  //   by code so links and FAQ questions still work.
+  //   (Same method as the ios-haptics library: github.com/tijnjh/ios-haptics)
+  // Android: the standard vibration API.
+  // Computers: nothing is added.
   (() => {
-    if (!matchMedia("(pointer: coarse)").matches) return;
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
+      || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const targets = document.querySelectorAll("a, button, summary");
 
-    function haptic() {
-      if (typeof navigator.vibrate === "function") {
-        navigator.vibrate(10);
-        return;
-      }
-      const label = document.createElement("label");
-      const input = document.createElement("input");
-      input.type = "checkbox";
-      input.setAttribute("switch", "");
-      label.setAttribute("aria-hidden", "true");
-      label.style.display = "none";
-      label.appendChild(input);
-      document.body.appendChild(label);
-      label.click();
-      label.remove();
+    if (isIOS) {
+      targets.forEach((element) => {
+        const label = document.createElement("label");
+        label.setAttribute("aria-hidden", "true");
+        Object.assign(label.style, { position: "absolute", inset: "0", touchAction: "manipulation", zIndex: "1" });
+        label.style.setProperty("-webkit-tap-highlight-color", "transparent");
+
+        const input = document.createElement("input");
+        input.type = "checkbox";
+        input.setAttribute("switch", "");
+        input.tabIndex = -1;
+        Object.assign(input.style, { position: "absolute", width: "1px", height: "1px", margin: "0", visibility: "hidden" });
+        input.addEventListener("click", (event) => event.stopPropagation());
+
+        // The label toggles the switch (haptic); then pass the tap on
+        label.addEventListener("click", (event) => {
+          event.stopPropagation();
+          element.click();
+        });
+
+        label.append(input);
+        if (getComputedStyle(element).position === "static") element.style.position = "relative";
+        element.append(label);
+      });
+    } else if (typeof navigator.vibrate === "function" && matchMedia("(pointer: coarse)").matches) {
+      targets.forEach((element) => element.addEventListener("click", () => navigator.vibrate(10)));
     }
-
-    document.addEventListener("click", (event) => {
-      if (event.target.closest("a, button, summary")) haptic();
-    }, { capture: true });
   })();
 </script>
 
