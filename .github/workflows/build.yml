@@ -6,7 +6,7 @@
 #
 # Releases need the repository secret UPDATE_SIGNING_KEY (Settings > Secrets
 # and variables > Actions): it signs CryptoBeat.pkg, which installed apps
-# download to update themselves. See "Publishing a release" in README.md.
+# download to update themselves. See "Publishing a release" in CONTRIBUTING.md.
 
 name: Build
 

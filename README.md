@@ -316,32 +316,13 @@ Like Bybit, GitHub sees your IP address. No cookies are stored and nothing about
 
 ---
 
-## Publishing a release
-
-*For maintainers.* Releases are built by GitHub Actions when a version tag is pushed:
-
-```
-git tag -m "CryptoBeat 2.1" v2.1
-git push origin v2.1
-```
-
-The release gets `CryptoBeat.dmg` for new installs, plus `CryptoBeat.pkg` and `CryptoBeat.pkg.sig`, which installed copies update from.
-
-**Signing key (one-time setup).** The app accepts only updates signed with the private key that matches `update-public-key.txt`. The private key is stored as the repository secret `UPDATE_SIGNING_KEY` (Settings → Secrets and variables → Actions). Releases fail without it.
-
-```
-gh secret set UPDATE_SIGNING_KEY --repo aslamanver/cryptobeat < ~/.config/cryptobeat/update-signing-key
-```
-
-Keep a backup of the private key somewhere safe, such as a password manager. Never commit it. If it's lost, installed copies can't update automatically any more: create a new key pair with `swift scripts/update-signing.swift generate <file>`, commit the new `update-public-key.txt`, and ask users to install the next version by hand once.
-
----
-
 ## Support the project
 
 CryptoBeat is free. If you find it useful, please **[⭐ star it on GitHub](https://github.com/aslamanver/cryptobeat)**. It shows the project is appreciated and helps others discover it.
 
 If CryptoBeat saves you time, you can also **[♡ sponsor it on GitHub](https://github.com/sponsors/aslamanver)** or **[donate with PayPal](https://www.paypal.com/donate/?hosted_button_id=YH6UDXSUFKAXW)**. Sponsorship helps keep it maintained, updated and free for everyone.
+
+Want to help with the code or the website? See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
 
