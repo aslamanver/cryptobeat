@@ -11,6 +11,9 @@ It has no window and no Dock icon, and it doesn't appear in Applications, Launch
 [![Download CryptoBeat.dmg](https://img.shields.io/badge/Download-CryptoBeat.dmg-2ea44f?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/aslamanver/cryptobeat/releases/latest/download/CryptoBeat.dmg)
 [![Latest release](https://img.shields.io/github/v/release/aslamanver/cryptobeat?style=for-the-badge&label=Latest)](https://github.com/aslamanver/cryptobeat/releases)
 [![Build Status](https://img.shields.io/github/actions/workflow/status/aslamanver/cryptobeat/build.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=Build)](https://github.com/aslamanver/cryptobeat/actions/workflows/build.yml)
+[![GitHub stars](https://img.shields.io/github/stars/aslamanver/cryptobeat?style=for-the-badge&logo=github&label=Stars&color=f7931a)](https://github.com/aslamanver/cryptobeat/stargazers)
+
+⭐ **Like CryptoBeat?** [Give it a star on GitHub](https://github.com/aslamanver/cryptobeat) — it's free, takes one click, and helps other people find it.
 
 ---
 
@@ -329,6 +332,12 @@ gh secret set UPDATE_SIGNING_KEY --repo aslamanver/cryptobeat < ~/.config/crypto
 ```
 
 Keep a backup of the private key somewhere safe, such as a password manager. Never commit it. If it's lost, installed copies can't update automatically any more: create a new key pair with `swift scripts/update-signing.swift generate <file>`, commit the new `update-public-key.txt`, and ask users to install the next version by hand once.
+
+---
+
+## Support the project
+
+CryptoBeat is free. If you find it useful, please **[⭐ star it on GitHub](https://github.com/aslamanver/cryptobeat)**. It shows the project is appreciated and helps others discover it.
 
 ---
 
