@@ -1,497 +1,981 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en" class="bg-ink">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CryptoBeat — Live stock &amp; crypto prices in your Mac's menu bar</title>
-<meta name="description" content="CryptoBeat is a free macOS menu bar app that shows a live price for any Bybit tokenized stock or cryptocurrency, updated every 10 seconds.">
-<meta name="theme-color" content="#05060f">
-<meta property="og:title" content="CryptoBeat — Live prices in your Mac's menu bar">
-<meta property="og:description" content="Tesla, SpaceX, Bitcoin and hundreds more. Live, quiet, and always one glance away.">
-<meta property="og:image" content="https://aslamanver.github.io/cryptobeat/demo/screenshot-options.png">
-<link rel="icon" type="image/png" href="assets/favicon.png">
-<!-- Tailwind CSS v4 (browser build), pinned version with an integrity check -->
-<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.5/dist/index.global.js"
-        integrity="sha384-t+qLIxS5zM/KF99/doWY+dxTsavdvgayaZt8A9ntLsUjEkiXzYl5M3Ij8zVFPL9j"
-        crossorigin="anonymous"></script>
-<style type="text/tailwindcss">
-  @theme {
-    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CryptoBeat — Live stock &amp; crypto prices in your Mac's menu bar</title>
+    <meta
+      name="description"
+      content="CryptoBeat is a free macOS menu bar app that shows a live price for any Bybit tokenized stock or cryptocurrency, updated every 10 seconds."
+    />
+    <meta name="theme-color" content="#05060f" />
+    <meta property="og:title" content="CryptoBeat — Live prices in your Mac's menu bar" />
+    <meta
+      property="og:description"
+      content="Tesla, SpaceX, Bitcoin and hundreds more. Live, quiet, and always one glance away."
+    />
+    <meta property="og:image" content="https://aslamanver.github.io/cryptobeat/demo/screenshot-options.png" />
+    <link rel="icon" type="image/png" href="assets/favicon.png" />
+    <!-- Tailwind CSS v4 (browser build), pinned version with an integrity check -->
+    <script
+      src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.5/dist/index.global.js"
+      integrity="sha384-t+qLIxS5zM/KF99/doWY+dxTsavdvgayaZt8A9ntLsUjEkiXzYl5M3Ij8zVFPL9j"
+      crossorigin="anonymous"
+    ></script>
+    <style type="text/tailwindcss">
+      @theme {
+        --font-sans:
+          -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 
-    --color-ink: #05060f;
-    --color-btc: #f7931a;
+        --color-ink: #05060f;
+        --color-btc: #f7931a;
 
-    --animate-marquee: marquee 45s linear infinite;
-    --animate-float: float 7s ease-in-out infinite;
-    --animate-pulse-soft: pulse-soft 2.4s ease-in-out infinite;
+        --animate-marquee: marquee 45s linear infinite;
+        --animate-float: float 7s ease-in-out infinite;
+        --animate-pulse-soft: pulse-soft 2.4s ease-in-out infinite;
 
-    @keyframes marquee {
-      from { transform: translateX(0); }
-      to { transform: translateX(-50%); }
-    }
-    @keyframes float {
-      0%, 100% { transform: translateY(0); }
-      50% { transform: translateY(-10px); }
-    }
-    @keyframes pulse-soft {
-      0%, 100% { opacity: 1; }
-      50% { opacity: .35; }
-    }
-  }
+        @keyframes marquee {
+          from {
+            transform: translateX(0);
+          }
+          to {
+            transform: translateX(-50%);
+          }
+        }
+        @keyframes float {
+          0%,
+          100% {
+            transform: translateY(0);
+          }
+          50% {
+            transform: translateY(-10px);
+          }
+        }
+        @keyframes pulse-soft {
+          0%,
+          100% {
+            opacity: 1;
+          }
+          50% {
+            opacity: 0.35;
+          }
+        }
+      }
 
-  @layer base {
-    html { scroll-behavior: smooth; }
-    summary { list-style: none; }
-    summary::-webkit-details-marker { display: none; }
-    details[open] .faq-icon { transform: rotate(45deg); }
-  }
+      @layer base {
+        html {
+          scroll-behavior: smooth;
+        }
+        summary {
+          list-style: none;
+        }
+        summary::-webkit-details-marker {
+          display: none;
+        }
+        details[open] .faq-icon {
+          transform: rotate(45deg);
+        }
+      }
 
-  @media (prefers-reduced-motion: reduce) {
-    .animate-marquee, .animate-float, .animate-pulse-soft { animation: none; }
-    html { scroll-behavior: auto; }
-  }
-</style>
-</head>
-<body class="bg-ink font-sans text-slate-300 antialiased selection:bg-indigo-500/40 selection:text-white">
+      @media (prefers-reduced-motion: reduce) {
+        .animate-marquee,
+        .animate-float,
+        .animate-pulse-soft {
+          animation: none;
+        }
+        html {
+          scroll-behavior: auto;
+        }
+      }
+    </style>
+  </head>
 
-<!-- Background glows -->
-<div aria-hidden="true" class="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-  <div class="absolute -top-40 left-1/2 h-[42rem] w-[42rem] -translate-x-1/2 rounded-full bg-indigo-600/30 blur-[140px]"></div>
-  <div class="absolute top-[30rem] -left-40 h-[30rem] w-[30rem] rounded-full bg-violet-700/20 blur-[140px]"></div>
-  <div class="absolute top-[60rem] -right-40 h-[30rem] w-[30rem] rounded-full bg-btc/10 blur-[140px]"></div>
-  <div class="absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,.035)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,.035)_1px,transparent_1px)] bg-[size:64px_64px] [mask-image:radial-gradient(ellipse_at_top,black_25%,transparent_70%)]"></div>
-</div>
+  <body class="bg-ink font-sans text-slate-300 antialiased selection:bg-indigo-500/40 selection:text-white">
+    <!-- Background glows -->
+    <div aria-hidden="true" class="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+      <div
+        class="absolute -top-40 left-1/2 h-[42rem] w-[42rem] -translate-x-1/2 rounded-full bg-indigo-600/30 blur-[140px]"
+      ></div>
+      <div class="absolute top-[30rem] -left-40 h-[30rem] w-[30rem] rounded-full bg-violet-700/20 blur-[140px]"></div>
+      <div class="absolute top-[60rem] -right-40 h-[30rem] w-[30rem] rounded-full bg-btc/10 blur-[140px]"></div>
+      <div
+        class="absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,.035)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,.035)_1px,transparent_1px)] bg-[size:64px_64px] [mask-image:radial-gradient(ellipse_at_top,black_25%,transparent_70%)]"
+      ></div>
+    </div>
 
-<!-- Navigation -->
-<header class="sticky top-4 z-50 px-4">
-  <nav class="mx-auto flex max-w-5xl items-center justify-between rounded-2xl border border-white/10 bg-white/[.04] px-4 py-2.5 shadow-2xl shadow-black/40 backdrop-blur-xl">
-    <a href="#top" class="flex items-center gap-2.5 font-semibold text-white">
-      <img src="assets/icon.png" alt="" class="size-8 rounded-lg">
-      CryptoBeat
-    </a>
-    <ul class="hidden items-center gap-7 text-sm text-slate-400 md:flex">
-      <li><a href="#features" class="transition hover:text-white">Features</a></li>
-      <li><a href="#install" class="transition hover:text-white">Install</a></li>
-      <li><a href="#use" class="transition hover:text-white">How to use</a></li>
-      <li><a href="#faq" class="transition hover:text-white">FAQ</a></li>
-      <li><a href="https://github.com/aslamanver/cryptobeat" class="transition hover:text-white">GitHub</a></li>
-    </ul>
-    <a href="https://github.com/aslamanver/cryptobeat/releases/latest/download/CryptoBeat.dmg"
-       class="rounded-xl bg-white px-4 py-2 text-sm font-semibold text-ink transition hover:bg-slate-200">Download</a>
-  </nav>
-</header>
-
-<main id="top" class="overflow-x-clip">
-
-  <!-- Hero -->
-  <section class="relative px-6 pt-20 pb-16 sm:pt-28">
-    <div class="mx-auto max-w-5xl text-center">
-      <a href="#features" class="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-1.5 text-sm text-slate-300 backdrop-blur transition hover:border-white/20">
-        <span class="size-2 rounded-full bg-emerald-400 animate-pulse-soft"></span>
-        Free for macOS · Now updates itself
-        <span class="text-slate-500">→</span>
-      </a>
-
-      <h1 class="mt-8 text-5xl font-bold tracking-tight text-white sm:text-7xl">
-        The market,<br>
-        <span class="bg-gradient-to-r from-amber-200 via-btc to-orange-500 bg-clip-text text-transparent">one glance away.</span>
-      </h1>
-
-      <p class="mx-auto mt-6 max-w-2xl text-lg text-slate-400 sm:text-xl">
-        CryptoBeat puts the live price of any stock or cryptocurrency on Bybit — Tesla, SpaceX, Apple, Bitcoin and hundreds more — right in your Mac's menu bar.
-      </p>
-
-      <div class="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
-        <a href="https://github.com/aslamanver/cryptobeat/releases/latest/download/CryptoBeat.dmg"
-           class="group inline-flex items-center gap-2.5 rounded-2xl bg-gradient-to-b from-amber-300 to-btc px-7 py-4 font-semibold text-ink shadow-[0_10px_40px_-10px_rgba(247,147,26,.7)] transition hover:-translate-y-0.5 hover:shadow-[0_16px_50px_-10px_rgba(247,147,26,.8)]">
-          <svg class="size-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.37 12.6c-.02-2.24 1.83-3.32 1.91-3.37-1.04-1.52-2.66-1.73-3.24-1.75-1.38-.14-2.69.81-3.39.81-.7 0-1.78-.79-2.92-.77-1.5.02-2.89.87-3.66 2.22-1.56 2.71-.4 6.72 1.12 8.92.74 1.07 1.63 2.28 2.79 2.23 1.12-.04 1.54-.72 2.9-.72 1.35 0 1.73.72 2.92.7 1.2-.02 1.96-1.09 2.7-2.17.85-1.24 1.2-2.45 1.22-2.51-.03-.01-2.33-.9-2.35-3.59zM14.15 6.03c.62-.75 1.03-1.78.92-2.82-.89.04-1.97.59-2.6 1.34-.57.66-1.07 1.71-.94 2.73.99.08 2.01-.5 2.62-1.25z"/></svg>
-          Download for Mac
+    <!-- Navigation -->
+    <header class="sticky top-4 z-50 px-4">
+      <nav
+        class="mx-auto flex max-w-5xl items-center justify-between rounded-2xl border border-white/10 bg-white/[.04] px-4 py-2.5 shadow-2xl shadow-black/40 backdrop-blur-xl"
+      >
+        <a href="#top" class="flex items-center gap-2.5 font-semibold text-white">
+          <img src="assets/icon.png" alt="" class="size-8 rounded-lg" />
+          CryptoBeat
         </a>
-        <a href="#install" class="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-7 py-4 font-semibold text-white backdrop-blur transition hover:bg-white/10">
-          How to install
-        </a>
-      </div>
-
-      <ul class="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-slate-500">
-        <li class="flex items-center gap-1.5"><svg class="size-4 text-emerald-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.58l7.3-7.3a1 1 0 0 1 1.4 0Z" clip-rule="evenodd"/></svg>macOS 13 or later</li>
-        <li class="flex items-center gap-1.5"><svg class="size-4 text-emerald-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.58l7.3-7.3a1 1 0 0 1 1.4 0Z" clip-rule="evenodd"/></svg>Apple Silicon &amp; Intel</li>
-        <li class="flex items-center gap-1.5"><svg class="size-4 text-emerald-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.58l7.3-7.3a1 1 0 0 1 1.4 0Z" clip-rule="evenodd"/></svg>No account needed</li>
-      </ul>
-    </div>
-
-    <!-- Product shot -->
-    <div class="relative mx-auto mt-16 max-w-4xl">
-      <div aria-hidden="true" class="absolute -inset-x-10 -inset-y-6 rounded-[3rem] bg-gradient-to-tr from-indigo-600/40 via-violet-600/30 to-btc/30 blur-3xl"></div>
-      <div class="relative rounded-[1.75rem] border border-white/10 bg-white/5 p-2 shadow-2xl shadow-black/60 backdrop-blur">
-        <img src="demo/screenshot-options.png" width="1246" height="1048"
-             alt="CryptoBeat in the menu bar showing SpaceX at $139.64, with its dropdown listing stocks and crypto"
-             class="w-full rounded-[1.35rem]">
-      </div>
-      <!-- Floating badges -->
-      <div class="absolute top-24 -left-32 hidden animate-float rounded-2xl border border-white/10 bg-ink/80 px-4 py-3 shadow-xl backdrop-blur-xl xl:block">
-        <p class="text-xs text-slate-500">Updates every</p>
-        <p class="text-lg font-semibold text-white">10 seconds</p>
-      </div>
-      <div class="absolute bottom-24 -right-32 hidden animate-float rounded-2xl border border-white/10 bg-ink/80 px-4 py-3 shadow-xl backdrop-blur-xl [animation-delay:-3.5s] xl:block">
-        <p class="text-xs text-slate-500">24-hour change</p>
-        <p class="text-lg font-semibold text-emerald-400">😊 +1.17%</p>
-      </div>
-    </div>
-  </section>
-
-  <!-- Ticker of symbols -->
-  <section aria-label="Examples of stocks and coins you can follow" class="border-y border-white/5 bg-white/[.02] py-6">
-    <p class="mb-5 text-center text-xs font-semibold tracking-[.2em] text-slate-500 uppercase">Follow any of them</p>
-    <div class="relative overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_12%,black_88%,transparent)]">
-      <div class="flex w-max animate-marquee gap-3">
-        <!-- Listed twice so the loop is seamless -->
-        <div class="flex gap-3">
-          <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"><b class="text-white">TSLA</b> <span class="text-slate-500">Tesla</span></span>
-          <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"><b class="text-white">SPCX</b> <span class="text-slate-500">SpaceX</span></span>
-          <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"><b class="text-white">AAPL</b> <span class="text-slate-500">Apple</span></span>
-          <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"><b class="text-white">BTC</b> <span class="text-slate-500">Bitcoin</span></span>
-          <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"><b class="text-white">NVDA</b> <span class="text-slate-500">Nvidia</span></span>
-          <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"><b class="text-white">ETH</b> <span class="text-slate-500">Ethereum</span></span>
-          <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"><b class="text-white">GOOGL</b> <span class="text-slate-500">Google</span></span>
-          <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"><b class="text-white">SOL</b> <span class="text-slate-500">Solana</span></span>
-          <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"><b class="text-white">META</b> <span class="text-slate-500">Meta</span></span>
-          <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"><b class="text-white">XRP</b> <span class="text-slate-500">XRP</span></span>
-          <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"><b class="text-white">AMZN</b> <span class="text-slate-500">Amazon</span></span>
-          <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"><b class="text-white">DOGE</b> <span class="text-slate-500">Dogecoin</span></span>
-          <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"><b class="text-white">COIN</b> <span class="text-slate-500">Coinbase</span></span>
-          <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"><b class="text-white">HOOD</b> <span class="text-slate-500">Robinhood</span></span>
-        </div>
-        <div class="flex gap-3" aria-hidden="true">
-          <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"><b class="text-white">TSLA</b> <span class="text-slate-500">Tesla</span></span>
-          <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"><b class="text-white">SPCX</b> <span class="text-slate-500">SpaceX</span></span>
-          <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"><b class="text-white">AAPL</b> <span class="text-slate-500">Apple</span></span>
-          <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"><b class="text-white">BTC</b> <span class="text-slate-500">Bitcoin</span></span>
-          <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"><b class="text-white">NVDA</b> <span class="text-slate-500">Nvidia</span></span>
-          <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"><b class="text-white">ETH</b> <span class="text-slate-500">Ethereum</span></span>
-          <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"><b class="text-white">GOOGL</b> <span class="text-slate-500">Google</span></span>
-          <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"><b class="text-white">SOL</b> <span class="text-slate-500">Solana</span></span>
-          <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"><b class="text-white">META</b> <span class="text-slate-500">Meta</span></span>
-          <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"><b class="text-white">XRP</b> <span class="text-slate-500">XRP</span></span>
-          <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"><b class="text-white">AMZN</b> <span class="text-slate-500">Amazon</span></span>
-          <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"><b class="text-white">DOGE</b> <span class="text-slate-500">Dogecoin</span></span>
-          <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"><b class="text-white">COIN</b> <span class="text-slate-500">Coinbase</span></span>
-          <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"><b class="text-white">HOOD</b> <span class="text-slate-500">Robinhood</span></span>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Features (bento grid) -->
-  <section id="features" class="scroll-mt-24 px-6 py-28">
-    <div class="mx-auto max-w-5xl">
-      <div class="mx-auto max-w-2xl text-center">
-        <p class="text-sm font-semibold tracking-[.2em] text-btc uppercase">Why CryptoBeat</p>
-        <h2 class="mt-3 text-4xl font-bold tracking-tight text-white sm:text-5xl">Small app. Big convenience.</h2>
-        <p class="mt-5 text-lg text-slate-400">Keep an eye on the market without opening an app or a browser tab.</p>
-      </div>
-
-      <div class="mt-16 grid gap-4 md:grid-cols-6">
-        <!-- Large tile -->
-        <div class="group relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-indigo-600/20 via-white/[.03] to-transparent p-8 md:col-span-4 md:row-span-2">
-          <div class="flex size-11 items-center justify-center rounded-xl bg-indigo-500/20 text-indigo-300">
-            <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/></svg>
-          </div>
-          <h3 class="mt-6 text-2xl font-semibold text-white">Live, every 10 seconds</h3>
-          <p class="mt-2 max-w-md text-slate-400">The price and the 24-hour change sit in your menu bar and refresh on their own, all day long. 😊 means up, 😭 means down.</p>
-          <div class="mt-8 space-y-3">
-            <img src="demo/screenshot-spcx.png" width="1048" height="164" loading="lazy"
-                 alt="Menu bar showing 🚀 SPCX $139.85 😊 1.40%"
-                 class="w-full rounded-xl border border-white/10 shadow-2xl shadow-indigo-900/50 transition duration-500 group-hover:scale-[1.02]">
-            <img src="demo/screenshot-btc.png" width="1008" height="174" loading="lazy"
-                 alt="Menu bar showing 🚀 BTC $59,817 😭 1.46%"
-                 class="w-full rounded-xl border border-white/10 shadow-2xl shadow-indigo-900/50 transition duration-500 group-hover:scale-[1.02]">
-          </div>
-        </div>
-
-        <div class="rounded-3xl border border-white/10 bg-white/[.03] p-7 transition hover:border-white/20 hover:bg-white/[.05] md:col-span-2">
-          <div class="flex size-11 items-center justify-center rounded-xl bg-btc/15 text-btc">
-            <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-          </div>
-          <h3 class="mt-5 text-lg font-semibold text-white">Stocks and crypto</h3>
-          <p class="mt-1.5 text-sm text-slate-400">Search Bybit's tokenized stocks and hundreds of coins by name or code.</p>
-        </div>
-
-        <div class="rounded-3xl border border-white/10 bg-white/[.03] p-7 transition hover:border-white/20 hover:bg-white/[.05] md:col-span-2">
-          <div class="flex size-11 items-center justify-center rounded-xl bg-violet-500/20 text-violet-300">
-            <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
-          </div>
-          <h3 class="mt-5 text-lg font-semibold text-white">Out of your way</h3>
-          <p class="mt-1.5 text-sm text-slate-400">No window, no Dock icon, nothing in Applications. Only the menu bar.</p>
-        </div>
-
-        <div class="rounded-3xl border border-white/10 bg-white/[.03] p-7 transition hover:border-white/20 hover:bg-white/[.05] md:col-span-2">
-          <div class="flex size-11 items-center justify-center rounded-xl bg-sky-500/20 text-sky-300">
-            <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8"/></svg>
-          </div>
-          <h3 class="mt-5 text-lg font-semibold text-white">Starts with your Mac</h3>
-          <p class="mt-1.5 text-sm text-slate-400">Opens at login and remembers your choice after a restart.</p>
-        </div>
-
-        <div class="rounded-3xl border border-white/10 bg-white/[.03] p-7 transition hover:border-white/20 hover:bg-white/[.05] md:col-span-2">
-          <div class="flex size-11 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-300">
-            <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 21h16"/></svg>
-          </div>
-          <h3 class="mt-5 text-lg font-semibold text-white">Updates itself</h3>
-          <p class="mt-1.5 text-sm text-slate-400">New versions appear in the dropdown. One click, checked and installed.</p>
-        </div>
-
-        <div class="rounded-3xl border border-white/10 bg-white/[.03] p-7 transition hover:border-white/20 hover:bg-white/[.05] md:col-span-2">
-          <div class="flex size-11 items-center justify-center rounded-xl bg-rose-500/15 text-rose-300">
-            <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-          </div>
-          <h3 class="mt-5 text-lg font-semibold text-white">Private by design</h3>
-          <p class="mt-1.5 text-sm text-slate-400">No account, no tracking, no cookies. It only asks Bybit for prices.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Install -->
-  <section id="install" class="scroll-mt-24 px-6 py-28">
-    <div class="mx-auto max-w-5xl">
-      <div class="mx-auto max-w-2xl text-center">
-        <p class="text-sm font-semibold tracking-[.2em] text-btc uppercase">Install</p>
-        <h2 class="mt-3 text-4xl font-bold tracking-tight text-white sm:text-5xl">Up and running in a minute</h2>
-        <p class="mt-5 text-lg text-slate-400">You only do this once. After that, CryptoBeat starts by itself and keeps itself up to date.</p>
-      </div>
-
-      <div class="relative mt-16">
-      <div aria-hidden="true" class="absolute top-11 right-[12%] left-[12%] hidden h-px bg-gradient-to-r from-indigo-500/0 via-indigo-500/50 to-indigo-500/0 md:block"></div>
-      <ol class="relative grid gap-4 md:grid-cols-4">
-        <li class="relative rounded-3xl border border-white/10 bg-ink/60 p-6 backdrop-blur">
-          <span class="flex size-10 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-violet-600 text-sm font-bold text-white shadow-lg shadow-indigo-900/60">1</span>
-          <h3 class="mt-5 font-semibold text-white">Download</h3>
-          <p class="mt-1.5 text-sm text-slate-400"><a class="text-indigo-300 underline-offset-4 hover:underline" href="https://github.com/aslamanver/cryptobeat/releases/latest/download/CryptoBeat.dmg">Get CryptoBeat.dmg</a> and double-click it.</p>
-        </li>
-        <li class="relative rounded-3xl border border-white/10 bg-ink/60 p-6 backdrop-blur">
-          <span class="flex size-10 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-violet-600 text-sm font-bold text-white shadow-lg shadow-indigo-900/60">2</span>
-          <h3 class="mt-5 font-semibold text-white">Open the installer</h3>
-          <p class="mt-1.5 text-sm text-slate-400">Double-click <b class="text-slate-200">Install CryptoBeat.pkg</b>. The first time, macOS stops it — that's expected.</p>
-        </li>
-        <li class="relative rounded-3xl border border-white/10 bg-ink/60 p-6 backdrop-blur">
-          <span class="flex size-10 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-violet-600 text-sm font-bold text-white shadow-lg shadow-indigo-900/60">3</span>
-          <h3 class="mt-5 font-semibold text-white">Allow it</h3>
-          <p class="mt-1.5 text-sm text-slate-400">Open <b class="text-slate-200">System Settings → Privacy &amp; Security</b>, click <b class="text-slate-200">Open Anyway</b>, then run the installer again.</p>
-        </li>
-        <li class="relative rounded-3xl border border-white/10 bg-ink/60 p-6 backdrop-blur">
-          <span class="flex size-10 items-center justify-center rounded-full bg-gradient-to-br from-amber-300 to-btc text-sm font-bold text-ink shadow-lg shadow-orange-900/50">4</span>
-          <h3 class="mt-5 font-semibold text-white">Install</h3>
-          <p class="mt-1.5 text-sm text-slate-400">Choose <b class="text-slate-200">all users</b> (asks for your password) or <b class="text-slate-200">me only</b>. The price appears in your menu bar.</p>
-        </li>
-      </ol>
-      </div>
-
-      <div class="mt-6 flex gap-4 rounded-3xl border border-btc/25 bg-btc/[.07] p-6">
-        <svg class="mt-0.5 size-6 shrink-0 text-btc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
-        <p class="text-sm text-slate-300"><b class="text-white">Why does macOS ask?</b> CryptoBeat is free and isn't signed with a paid Apple Developer certificate, so macOS asks you to confirm the first install. Updates after that install without this step. The full source code is on <a class="text-btc underline-offset-4 hover:underline" href="https://github.com/aslamanver/cryptobeat">GitHub</a>.</p>
-      </div>
-    </div>
-  </section>
-
-  <!-- How to use -->
-  <section id="use" class="scroll-mt-24 px-6 py-28">
-    <div class="mx-auto grid max-w-5xl items-center gap-14 md:grid-cols-2">
-      <div class="relative">
-        <div aria-hidden="true" class="absolute -inset-6 rounded-[3rem] bg-gradient-to-br from-violet-600/30 to-indigo-600/10 blur-3xl"></div>
-        <img src="demo/screenshot-options.png" width="1246" height="1048" loading="lazy"
-             alt="CryptoBeat dropdown with a search box, stocks and crypto, prices and 24-hour change"
-             class="relative w-full rounded-3xl border border-white/10 shadow-2xl shadow-black/60">
-      </div>
-      <div>
-        <p class="text-sm font-semibold tracking-[.2em] text-btc uppercase">How to use</p>
-        <h2 class="mt-3 text-4xl font-bold tracking-tight text-white">Click the price.<br>Pick another.</h2>
-        <ul class="mt-8 space-y-5">
-          <li class="flex gap-4">
-            <span class="flex size-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-200">
-              <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-            </span>
-            <p><b class="text-white">Search</b> by name or code — try
-              <code class="rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 font-mono text-sm text-slate-200">tesla</code>,
-              <code class="rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 font-mono text-sm text-slate-200">goo</code> or
-              <code class="rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 font-mono text-sm text-slate-200">btc</code>.</p>
-          </li>
-          <li class="flex gap-4">
-            <span class="flex size-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-200">↵</span>
-            <p><b class="text-white">Choose</b> with a click, or
-              <kbd class="rounded-md border border-white/15 border-b-2 bg-white/5 px-1.5 font-mono text-xs text-slate-200">↑</kbd>
-              <kbd class="rounded-md border border-white/15 border-b-2 bg-white/5 px-1.5 font-mono text-xs text-slate-200">↓</kbd> and
-              <kbd class="rounded-md border border-white/15 border-b-2 bg-white/5 px-1.5 font-mono text-xs text-slate-200">Return</kbd>.
-              <kbd class="rounded-md border border-white/15 border-b-2 bg-white/5 px-1.5 font-mono text-xs text-slate-200">Esc</kbd> closes.</p>
-          </li>
-          <li class="flex gap-4">
-            <span class="flex size-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-200">↻</span>
-            <p><b class="text-white">Refresh</b> every price in the list and check for a new version.</p>
-          </li>
-          <li class="flex gap-4">
-            <span class="flex size-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-200">⏻</span>
-            <p><b class="text-white">Quit</b> until your next login — bottom right.</p>
-          </li>
-          <li class="flex gap-4">
-            <span class="flex size-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-200">
-              <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3"/></svg>
-            </span>
-            <p><b class="text-white">Uninstall</b> completely, whenever you like — bottom left.</p>
-          </li>
+        <ul class="hidden items-center gap-7 text-sm text-slate-400 md:flex">
+          <li><a href="#features" class="transition hover:text-white">Features</a></li>
+          <li><a href="#install" class="transition hover:text-white">Install</a></li>
+          <li><a href="#use" class="transition hover:text-white">How to use</a></li>
+          <li><a href="#faq" class="transition hover:text-white">FAQ</a></li>
+          <li><a href="https://github.com/aslamanver/cryptobeat" class="transition hover:text-white">GitHub</a></li>
         </ul>
-      </div>
-    </div>
-  </section>
+        <a
+          href="https://github.com/aslamanver/cryptobeat/releases/latest/download/CryptoBeat.dmg"
+          class="rounded-xl bg-white px-4 py-2 text-sm font-semibold text-ink transition hover:bg-slate-200"
+          >Download</a
+        >
+      </nav>
+    </header>
 
-  <!-- Privacy -->
-  <section class="px-6 py-28">
-    <div class="mx-auto max-w-5xl">
-      <div class="mx-auto max-w-2xl text-center">
-        <p class="text-sm font-semibold tracking-[.2em] text-btc uppercase">Privacy</p>
-        <h2 class="mt-3 text-4xl font-bold tracking-tight text-white sm:text-5xl">It only fetches prices</h2>
-        <p class="mt-5 text-lg text-slate-400">CryptoBeat talks to two public services and never sends anything about you or your Mac.</p>
-      </div>
-      <div class="mt-16 grid gap-4 md:grid-cols-3">
-        <div class="rounded-3xl border border-white/10 bg-white/[.03] p-7">
-          <p class="text-sm font-semibold text-slate-500">Bybit</p>
-          <p class="mt-2 text-lg font-semibold text-white">Public prices</p>
-          <p class="mt-2 text-sm text-slate-400">Your chosen symbol every 10 seconds; the full list once a day or when you click ↻. About 9 MB a day.</p>
+    <main id="top" class="overflow-x-clip">
+      <!-- Hero -->
+      <section class="relative px-6 pt-20 pb-16 sm:pt-28">
+        <div class="mx-auto max-w-5xl text-center">
+          <a
+            href="#features"
+            class="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-1.5 text-sm text-slate-300 backdrop-blur transition hover:border-white/20"
+          >
+            <span class="size-2 rounded-full bg-emerald-400 animate-pulse-soft"></span>
+            Free for macOS · Now updates itself
+            <span class="text-slate-500">→</span>
+          </a>
+
+          <h1 class="mt-8 text-5xl font-bold tracking-tight text-white sm:text-7xl">
+            The market,<br />
+            <span class="bg-gradient-to-r from-amber-200 via-btc to-orange-500 bg-clip-text text-transparent"
+              >one glance away.</span
+            >
+          </h1>
+
+          <p class="mx-auto mt-6 max-w-2xl text-lg text-slate-400 sm:text-xl">
+            CryptoBeat puts the live price of any stock or cryptocurrency on Bybit — Tesla, SpaceX, Apple, Bitcoin and
+            hundreds more — right in your Mac's menu bar.
+          </p>
+
+          <div class="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <a
+              href="https://github.com/aslamanver/cryptobeat/releases/latest/download/CryptoBeat.dmg"
+              class="group inline-flex items-center gap-2.5 rounded-2xl bg-gradient-to-b from-amber-300 to-btc px-7 py-4 font-semibold text-ink shadow-[0_10px_40px_-10px_rgba(247,147,26,.7)] transition hover:-translate-y-0.5 hover:shadow-[0_16px_50px_-10px_rgba(247,147,26,.8)]"
+            >
+              <svg class="size-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path
+                  d="M16.37 12.6c-.02-2.24 1.83-3.32 1.91-3.37-1.04-1.52-2.66-1.73-3.24-1.75-1.38-.14-2.69.81-3.39.81-.7 0-1.78-.79-2.92-.77-1.5.02-2.89.87-3.66 2.22-1.56 2.71-.4 6.72 1.12 8.92.74 1.07 1.63 2.28 2.79 2.23 1.12-.04 1.54-.72 2.9-.72 1.35 0 1.73.72 2.92.7 1.2-.02 1.96-1.09 2.7-2.17.85-1.24 1.2-2.45 1.22-2.51-.03-.01-2.33-.9-2.35-3.59zM14.15 6.03c.62-.75 1.03-1.78.92-2.82-.89.04-1.97.59-2.6 1.34-.57.66-1.07 1.71-.94 2.73.99.08 2.01-.5 2.62-1.25z"
+                />
+              </svg>
+              Download for Mac
+            </a>
+            <a
+              href="#install"
+              class="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-7 py-4 font-semibold text-white backdrop-blur transition hover:bg-white/10"
+            >
+              How to install
+            </a>
+          </div>
+
+          <ul class="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-slate-500">
+            <li class="flex items-center gap-1.5">
+              <svg class="size-4 text-emerald-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                <path
+                  fill-rule="evenodd"
+                  d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.58l7.3-7.3a1 1 0 0 1 1.4 0Z"
+                  clip-rule="evenodd"
+                />
+              </svg>
+              macOS 13 or later
+            </li>
+            <li class="flex items-center gap-1.5">
+              <svg class="size-4 text-emerald-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                <path
+                  fill-rule="evenodd"
+                  d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.58l7.3-7.3a1 1 0 0 1 1.4 0Z"
+                  clip-rule="evenodd"
+                />
+              </svg>
+              Apple Silicon &amp; Intel
+            </li>
+            <li class="flex items-center gap-1.5">
+              <svg class="size-4 text-emerald-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                <path
+                  fill-rule="evenodd"
+                  d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.58l7.3-7.3a1 1 0 0 1 1.4 0Z"
+                  clip-rule="evenodd"
+                />
+              </svg>
+              No account needed
+            </li>
+          </ul>
         </div>
-        <div class="rounded-3xl border border-white/10 bg-white/[.03] p-7">
-          <p class="text-sm font-semibold text-slate-500">GitHub</p>
-          <p class="mt-2 text-lg font-semibold text-white">Version check</p>
-          <p class="mt-2 text-sm text-slate-400">A small check at start, once a day and on ↻. Downloads only when you click Update.</p>
+
+        <!-- Product shot -->
+        <div class="relative mx-auto mt-16 max-w-4xl">
+          <div
+            aria-hidden="true"
+            class="absolute -inset-x-10 -inset-y-6 rounded-[3rem] bg-gradient-to-tr from-indigo-600/40 via-violet-600/30 to-btc/30 blur-3xl"
+          ></div>
+          <div
+            class="relative rounded-[1.75rem] border border-white/10 bg-white/5 p-2 shadow-2xl shadow-black/60 backdrop-blur"
+          >
+            <img
+              src="demo/screenshot-options.png"
+              width="1246"
+              height="1048"
+              alt="CryptoBeat in the menu bar showing SpaceX at $139.64, with its dropdown listing stocks and crypto"
+              class="w-full rounded-[1.35rem]"
+            />
+          </div>
+          <!-- Floating badges -->
+          <div
+            class="absolute top-24 -left-32 hidden animate-float rounded-2xl border border-white/10 bg-ink/80 px-4 py-3 shadow-xl backdrop-blur-xl xl:block"
+          >
+            <p class="text-xs text-slate-500">Updates every</p>
+            <p class="text-lg font-semibold text-white">10 seconds</p>
+          </div>
+          <div
+            class="absolute bottom-24 -right-32 hidden animate-float rounded-2xl border border-white/10 bg-ink/80 px-4 py-3 shadow-xl backdrop-blur-xl [animation-delay:-3.5s] xl:block"
+          >
+            <p class="text-xs text-slate-500">24-hour change</p>
+            <p class="text-lg font-semibold text-emerald-400">😊 +1.17%</p>
+          </div>
         </div>
-        <div class="rounded-3xl border border-white/10 bg-white/[.03] p-7">
-          <p class="text-sm font-semibold text-slate-500">Everything else</p>
-          <p class="mt-2 text-lg font-semibold text-white">Nothing</p>
-          <p class="mt-2 text-sm text-slate-400">No account, no analytics, no cookies, no saved logs. Your settings stay on your Mac.</p>
+      </section>
+
+      <!-- Ticker of symbols -->
+      <section
+        aria-label="Examples of stocks and coins you can follow"
+        class="border-y border-white/5 bg-white/[.02] py-6"
+      >
+        <p class="mb-5 text-center text-xs font-semibold tracking-[.2em] text-slate-500 uppercase">
+          Follow any of them
+        </p>
+        <div
+          class="relative overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_12%,black_88%,transparent)]"
+        >
+          <div class="flex w-max animate-marquee gap-3">
+            <!-- Listed twice so the loop is seamless -->
+            <div class="flex gap-3">
+              <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"
+                ><b class="text-white">TSLA</b> <span class="text-slate-500">Tesla</span></span
+              >
+              <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"
+                ><b class="text-white">SPCX</b> <span class="text-slate-500">SpaceX</span></span
+              >
+              <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"
+                ><b class="text-white">AAPL</b> <span class="text-slate-500">Apple</span></span
+              >
+              <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"
+                ><b class="text-white">BTC</b> <span class="text-slate-500">Bitcoin</span></span
+              >
+              <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"
+                ><b class="text-white">NVDA</b> <span class="text-slate-500">Nvidia</span></span
+              >
+              <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"
+                ><b class="text-white">ETH</b> <span class="text-slate-500">Ethereum</span></span
+              >
+              <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"
+                ><b class="text-white">GOOGL</b> <span class="text-slate-500">Google</span></span
+              >
+              <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"
+                ><b class="text-white">SOL</b> <span class="text-slate-500">Solana</span></span
+              >
+              <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"
+                ><b class="text-white">META</b> <span class="text-slate-500">Meta</span></span
+              >
+              <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"
+                ><b class="text-white">XRP</b> <span class="text-slate-500">XRP</span></span
+              >
+              <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"
+                ><b class="text-white">AMZN</b> <span class="text-slate-500">Amazon</span></span
+              >
+              <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"
+                ><b class="text-white">DOGE</b> <span class="text-slate-500">Dogecoin</span></span
+              >
+              <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"
+                ><b class="text-white">COIN</b> <span class="text-slate-500">Coinbase</span></span
+              >
+              <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"
+                ><b class="text-white">HOOD</b> <span class="text-slate-500">Robinhood</span></span
+              >
+            </div>
+            <div class="flex gap-3" aria-hidden="true">
+              <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"
+                ><b class="text-white">TSLA</b> <span class="text-slate-500">Tesla</span></span
+              >
+              <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"
+                ><b class="text-white">SPCX</b> <span class="text-slate-500">SpaceX</span></span
+              >
+              <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"
+                ><b class="text-white">AAPL</b> <span class="text-slate-500">Apple</span></span
+              >
+              <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"
+                ><b class="text-white">BTC</b> <span class="text-slate-500">Bitcoin</span></span
+              >
+              <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"
+                ><b class="text-white">NVDA</b> <span class="text-slate-500">Nvidia</span></span
+              >
+              <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"
+                ><b class="text-white">ETH</b> <span class="text-slate-500">Ethereum</span></span
+              >
+              <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"
+                ><b class="text-white">GOOGL</b> <span class="text-slate-500">Google</span></span
+              >
+              <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"
+                ><b class="text-white">SOL</b> <span class="text-slate-500">Solana</span></span
+              >
+              <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"
+                ><b class="text-white">META</b> <span class="text-slate-500">Meta</span></span
+              >
+              <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"
+                ><b class="text-white">XRP</b> <span class="text-slate-500">XRP</span></span
+              >
+              <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"
+                ><b class="text-white">AMZN</b> <span class="text-slate-500">Amazon</span></span
+              >
+              <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"
+                ><b class="text-white">DOGE</b> <span class="text-slate-500">Dogecoin</span></span
+              >
+              <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"
+                ><b class="text-white">COIN</b> <span class="text-slate-500">Coinbase</span></span
+              >
+              <span class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm"
+                ><b class="text-white">HOOD</b> <span class="text-slate-500">Robinhood</span></span
+              >
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Features (bento grid) -->
+      <section id="features" class="scroll-mt-24 px-6 py-28">
+        <div class="mx-auto max-w-5xl">
+          <div class="mx-auto max-w-2xl text-center">
+            <p class="text-sm font-semibold tracking-[.2em] text-btc uppercase">Why CryptoBeat</p>
+            <h2 class="mt-3 text-4xl font-bold tracking-tight text-white sm:text-5xl">Small app. Big convenience.</h2>
+            <p class="mt-5 text-lg text-slate-400">
+              Keep an eye on the market without opening an app or a browser tab.
+            </p>
+          </div>
+
+          <div class="mt-16 grid gap-4 md:grid-cols-6">
+            <!-- Large tile -->
+            <div
+              class="group relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-indigo-600/20 via-white/[.03] to-transparent p-8 md:col-span-4 md:row-span-2"
+            >
+              <div class="flex size-11 items-center justify-center rounded-xl bg-indigo-500/20 text-indigo-300">
+                <svg
+                  class="size-6"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z" />
+                </svg>
+              </div>
+              <h3 class="mt-6 text-2xl font-semibold text-white">Live, every 10 seconds</h3>
+              <p class="mt-2 max-w-md text-slate-400">
+                The price and the 24-hour change sit in your menu bar and refresh on their own, all day long. 😊 means
+                up, 😭 means down.
+              </p>
+              <div class="mt-8 space-y-3">
+                <img
+                  src="demo/screenshot-spcx.png"
+                  width="1048"
+                  height="164"
+                  loading="lazy"
+                  alt="Menu bar showing 🚀 SPCX $139.85 😊 1.40%"
+                  class="w-full rounded-xl border border-white/10 shadow-2xl shadow-indigo-900/50 transition duration-500 group-hover:scale-[1.02]"
+                />
+                <img
+                  src="demo/screenshot-btc.png"
+                  width="1008"
+                  height="174"
+                  loading="lazy"
+                  alt="Menu bar showing 🚀 BTC $59,817 😭 1.46%"
+                  class="w-full rounded-xl border border-white/10 shadow-2xl shadow-indigo-900/50 transition duration-500 group-hover:scale-[1.02]"
+                />
+              </div>
+            </div>
+
+            <div
+              class="rounded-3xl border border-white/10 bg-white/[.03] p-7 transition hover:border-white/20 hover:bg-white/[.05] md:col-span-2"
+            >
+              <div class="flex size-11 items-center justify-center rounded-xl bg-btc/15 text-btc">
+                <svg
+                  class="size-6"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="m20 20-3.5-3.5" />
+                </svg>
+              </div>
+              <h3 class="mt-5 text-lg font-semibold text-white">Stocks and crypto</h3>
+              <p class="mt-1.5 text-sm text-slate-400">
+                Search Bybit's tokenized stocks and hundreds of coins by name or code.
+              </p>
+            </div>
+
+            <div
+              class="rounded-3xl border border-white/10 bg-white/[.03] p-7 transition hover:border-white/20 hover:bg-white/[.05] md:col-span-2"
+            >
+              <div class="flex size-11 items-center justify-center rounded-xl bg-violet-500/20 text-violet-300">
+                <svg
+                  class="size-6"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" />
+                </svg>
+              </div>
+              <h3 class="mt-5 text-lg font-semibold text-white">Out of your way</h3>
+              <p class="mt-1.5 text-sm text-slate-400">
+                No window, no Dock icon, nothing in Applications. Only the menu bar.
+              </p>
+            </div>
+
+            <div
+              class="rounded-3xl border border-white/10 bg-white/[.03] p-7 transition hover:border-white/20 hover:bg-white/[.05] md:col-span-2"
+            >
+              <div class="flex size-11 items-center justify-center rounded-xl bg-sky-500/20 text-sky-300">
+                <svg
+                  class="size-6"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8"
+                  />
+                </svg>
+              </div>
+              <h3 class="mt-5 text-lg font-semibold text-white">Starts with your Mac</h3>
+              <p class="mt-1.5 text-sm text-slate-400">Opens at login and remembers your choice after a restart.</p>
+            </div>
+
+            <div
+              class="rounded-3xl border border-white/10 bg-white/[.03] p-7 transition hover:border-white/20 hover:bg-white/[.05] md:col-span-2"
+            >
+              <div class="flex size-11 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-300">
+                <svg
+                  class="size-6"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 3v12m0 0-4-4m4 4 4-4M4 21h16" />
+                </svg>
+              </div>
+              <h3 class="mt-5 text-lg font-semibold text-white">Updates itself</h3>
+              <p class="mt-1.5 text-sm text-slate-400">
+                New versions appear in the dropdown. One click, checked and installed.
+              </p>
+            </div>
+
+            <div
+              class="rounded-3xl border border-white/10 bg-white/[.03] p-7 transition hover:border-white/20 hover:bg-white/[.05] md:col-span-2"
+            >
+              <div class="flex size-11 items-center justify-center rounded-xl bg-rose-500/15 text-rose-300">
+                <svg
+                  class="size-6"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <rect x="4" y="11" width="16" height="10" rx="2" />
+                  <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                </svg>
+              </div>
+              <h3 class="mt-5 text-lg font-semibold text-white">Private by design</h3>
+              <p class="mt-1.5 text-sm text-slate-400">
+                No account, no tracking, no cookies. It only asks Bybit for prices.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Install -->
+      <section id="install" class="scroll-mt-24 px-6 py-28">
+        <div class="mx-auto max-w-5xl">
+          <div class="mx-auto max-w-2xl text-center">
+            <p class="text-sm font-semibold tracking-[.2em] text-btc uppercase">Install</p>
+            <h2 class="mt-3 text-4xl font-bold tracking-tight text-white sm:text-5xl">Up and running in a minute</h2>
+            <p class="mt-5 text-lg text-slate-400">
+              You only do this once. After that, CryptoBeat starts by itself and keeps itself up to date.
+            </p>
+          </div>
+
+          <div class="relative mt-16">
+            <div
+              aria-hidden="true"
+              class="absolute top-11 right-[12%] left-[12%] hidden h-px bg-gradient-to-r from-indigo-500/0 via-indigo-500/50 to-indigo-500/0 md:block"
+            ></div>
+            <ol class="relative grid gap-4 md:grid-cols-4">
+              <li class="relative rounded-3xl border border-white/10 bg-ink/60 p-6 backdrop-blur">
+                <span
+                  class="flex size-10 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-violet-600 text-sm font-bold text-white shadow-lg shadow-indigo-900/60"
+                  >1</span
+                >
+                <h3 class="mt-5 font-semibold text-white">Download</h3>
+                <p class="mt-1.5 text-sm text-slate-400">
+                  <a
+                    class="text-indigo-300 underline-offset-4 hover:underline"
+                    href="https://github.com/aslamanver/cryptobeat/releases/latest/download/CryptoBeat.dmg"
+                    >Get CryptoBeat.dmg</a
+                  >
+                  and double-click it.
+                </p>
+              </li>
+              <li class="relative rounded-3xl border border-white/10 bg-ink/60 p-6 backdrop-blur">
+                <span
+                  class="flex size-10 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-violet-600 text-sm font-bold text-white shadow-lg shadow-indigo-900/60"
+                  >2</span
+                >
+                <h3 class="mt-5 font-semibold text-white">Open the installer</h3>
+                <p class="mt-1.5 text-sm text-slate-400">
+                  Double-click <b class="text-slate-200">Install CryptoBeat.pkg</b>. The first time, macOS stops it —
+                  that's expected.
+                </p>
+              </li>
+              <li class="relative rounded-3xl border border-white/10 bg-ink/60 p-6 backdrop-blur">
+                <span
+                  class="flex size-10 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-violet-600 text-sm font-bold text-white shadow-lg shadow-indigo-900/60"
+                  >3</span
+                >
+                <h3 class="mt-5 font-semibold text-white">Allow it</h3>
+                <p class="mt-1.5 text-sm text-slate-400">
+                  Open <b class="text-slate-200">System Settings → Privacy &amp; Security</b>, click
+                  <b class="text-slate-200">Open Anyway</b>, then run the installer again.
+                </p>
+              </li>
+              <li class="relative rounded-3xl border border-white/10 bg-ink/60 p-6 backdrop-blur">
+                <span
+                  class="flex size-10 items-center justify-center rounded-full bg-gradient-to-br from-amber-300 to-btc text-sm font-bold text-ink shadow-lg shadow-orange-900/50"
+                  >4</span
+                >
+                <h3 class="mt-5 font-semibold text-white">Install</h3>
+                <p class="mt-1.5 text-sm text-slate-400">
+                  Choose <b class="text-slate-200">all users</b> (asks for your password) or
+                  <b class="text-slate-200">me only</b>. The price appears in your menu bar.
+                </p>
+              </li>
+            </ol>
+          </div>
+
+          <div class="mt-6 flex gap-4 rounded-3xl border border-btc/25 bg-btc/[.07] p-6">
+            <svg
+              class="mt-0.5 size-6 shrink-0 text-btc"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 8v4M12 16h.01" />
+            </svg>
+            <p class="text-sm text-slate-300">
+              <b class="text-white">Why does macOS ask?</b> CryptoBeat is free and isn't signed with a paid Apple
+              Developer certificate, so macOS asks you to confirm the first install. Updates after that install without
+              this step. The full source code is on
+              <a class="text-btc underline-offset-4 hover:underline" href="https://github.com/aslamanver/cryptobeat"
+                >GitHub</a
+              >.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- How to use -->
+      <section id="use" class="scroll-mt-24 px-6 py-28">
+        <div class="mx-auto grid max-w-5xl items-center gap-14 md:grid-cols-2">
+          <div class="relative">
+            <div
+              aria-hidden="true"
+              class="absolute -inset-6 rounded-[3rem] bg-gradient-to-br from-violet-600/30 to-indigo-600/10 blur-3xl"
+            ></div>
+            <img
+              src="demo/screenshot-options.png"
+              width="1246"
+              height="1048"
+              loading="lazy"
+              alt="CryptoBeat dropdown with a search box, stocks and crypto, prices and 24-hour change"
+              class="relative w-full rounded-3xl border border-white/10 shadow-2xl shadow-black/60"
+            />
+          </div>
+          <div>
+            <p class="text-sm font-semibold tracking-[.2em] text-btc uppercase">How to use</p>
+            <h2 class="mt-3 text-4xl font-bold tracking-tight text-white">Click the price.<br />Pick another.</h2>
+            <ul class="mt-8 space-y-5">
+              <li class="flex gap-4">
+                <span
+                  class="flex size-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-200"
+                >
+                  <svg
+                    class="size-5"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    aria-hidden="true"
+                  >
+                    <circle cx="11" cy="11" r="7" />
+                    <path d="m20 20-3.5-3.5" />
+                  </svg>
+                </span>
+                <p>
+                  <b class="text-white">Search</b> by name or code — try
+                  <code
+                    class="rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 font-mono text-sm text-slate-200"
+                    >tesla</code
+                  >,
+                  <code
+                    class="rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 font-mono text-sm text-slate-200"
+                    >goo</code
+                  >
+                  or
+                  <code
+                    class="rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 font-mono text-sm text-slate-200"
+                    >btc</code
+                  >.
+                </p>
+              </li>
+              <li class="flex gap-4">
+                <span
+                  class="flex size-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-200"
+                  >↵</span
+                >
+                <p>
+                  <b class="text-white">Choose</b> with a click, or
+                  <kbd
+                    class="rounded-md border border-white/15 border-b-2 bg-white/5 px-1.5 font-mono text-xs text-slate-200"
+                    >↑</kbd
+                  >
+                  <kbd
+                    class="rounded-md border border-white/15 border-b-2 bg-white/5 px-1.5 font-mono text-xs text-slate-200"
+                    >↓</kbd
+                  >
+                  and
+                  <kbd
+                    class="rounded-md border border-white/15 border-b-2 bg-white/5 px-1.5 font-mono text-xs text-slate-200"
+                    >Return</kbd
+                  >.
+                  <kbd
+                    class="rounded-md border border-white/15 border-b-2 bg-white/5 px-1.5 font-mono text-xs text-slate-200"
+                    >Esc</kbd
+                  >
+                  closes.
+                </p>
+              </li>
+              <li class="flex gap-4">
+                <span
+                  class="flex size-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-200"
+                  >↻</span
+                >
+                <p><b class="text-white">Refresh</b> every price in the list and check for a new version.</p>
+              </li>
+              <li class="flex gap-4">
+                <span
+                  class="flex size-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-200"
+                  >⏻</span
+                >
+                <p><b class="text-white">Quit</b> until your next login — bottom right.</p>
+              </li>
+              <li class="flex gap-4">
+                <span
+                  class="flex size-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-200"
+                >
+                  <svg
+                    class="size-5"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3" />
+                  </svg>
+                </span>
+                <p><b class="text-white">Uninstall</b> completely, whenever you like — bottom left.</p>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- Privacy -->
+      <section class="px-6 py-28">
+        <div class="mx-auto max-w-5xl">
+          <div class="mx-auto max-w-2xl text-center">
+            <p class="text-sm font-semibold tracking-[.2em] text-btc uppercase">Privacy</p>
+            <h2 class="mt-3 text-4xl font-bold tracking-tight text-white sm:text-5xl">It only fetches prices</h2>
+            <p class="mt-5 text-lg text-slate-400">
+              CryptoBeat talks to two public services and never sends anything about you or your Mac.
+            </p>
+          </div>
+          <div class="mt-16 grid gap-4 md:grid-cols-3">
+            <div class="rounded-3xl border border-white/10 bg-white/[.03] p-7">
+              <p class="text-sm font-semibold text-slate-500">Bybit</p>
+              <p class="mt-2 text-lg font-semibold text-white">Public prices</p>
+              <p class="mt-2 text-sm text-slate-400">
+                Your chosen symbol every 10 seconds; the full list once a day or when you click ↻. About 9 MB a day.
+              </p>
+            </div>
+            <div class="rounded-3xl border border-white/10 bg-white/[.03] p-7">
+              <p class="text-sm font-semibold text-slate-500">GitHub</p>
+              <p class="mt-2 text-lg font-semibold text-white">Version check</p>
+              <p class="mt-2 text-sm text-slate-400">
+                A small check at start, once a day and on ↻. Downloads only when you click Update.
+              </p>
+            </div>
+            <div class="rounded-3xl border border-white/10 bg-white/[.03] p-7">
+              <p class="text-sm font-semibold text-slate-500">Everything else</p>
+              <p class="mt-2 text-lg font-semibold text-white">Nothing</p>
+              <p class="mt-2 text-sm text-slate-400">
+                No account, no analytics, no cookies, no saved logs. Your settings stay on your Mac.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- FAQ -->
+      <section id="faq" class="scroll-mt-24 px-6 py-28">
+        <div class="mx-auto max-w-3xl">
+          <div class="text-center">
+            <p class="text-sm font-semibold tracking-[.2em] text-btc uppercase">FAQ</p>
+            <h2 class="mt-3 text-4xl font-bold tracking-tight text-white sm:text-5xl">Questions</h2>
+          </div>
+          <div class="mt-12 divide-y divide-white/10 rounded-3xl border border-white/10 bg-white/[.03]">
+            <details class="group px-6 py-5">
+              <summary class="flex cursor-pointer items-center justify-between gap-6 font-medium text-white">
+                Is CryptoBeat free?<span class="faq-icon text-xl text-slate-500 transition">+</span>
+              </summary>
+              <p class="mt-3 text-slate-400">
+                Yes. There's nothing to buy and no account to create. The source code is public on GitHub.
+              </p>
+            </details>
+            <details class="group px-6 py-5">
+              <summary class="flex cursor-pointer items-center justify-between gap-6 font-medium text-white">
+                I can't find it in Applications or Spotlight. Is that right?<span
+                  class="faq-icon text-xl text-slate-500 transition"
+                  >+</span
+                >
+              </summary>
+              <p class="mt-3 text-slate-400">
+                Yes, on purpose. CryptoBeat lives only in the menu bar. Click the price to open it.
+              </p>
+            </details>
+            <details class="group px-6 py-5">
+              <summary class="flex cursor-pointer items-center justify-between gap-6 font-medium text-white">
+                I quit CryptoBeat. How do I get it back?<span class="faq-icon text-xl text-slate-500 transition"
+                  >+</span
+                >
+              </summary>
+              <p class="mt-3 text-slate-400">
+                It starts again the next time you log in. To start it sooner, run the installer again — your chosen
+                symbol is kept.
+              </p>
+            </details>
+            <details class="group px-6 py-5">
+              <summary class="flex cursor-pointer items-center justify-between gap-6 font-medium text-white">
+                How do I update it?<span class="faq-icon text-xl text-slate-500 transition">+</span>
+              </summary>
+              <p class="mt-3 text-slate-400">
+                When a new version is out, the dropdown shows “CryptoBeat x.y is available”. Click
+                <b class="text-slate-200">Update</b>: it downloads, checks the file is genuine, installs and reopens by
+                itself.
+              </p>
+            </details>
+            <details class="group px-6 py-5">
+              <summary class="flex cursor-pointer items-center justify-between gap-6 font-medium text-white">
+                How do I uninstall it?<span class="faq-icon text-xl text-slate-500 transition">+</span>
+              </summary>
+              <p class="mt-3 text-slate-400">
+                Click the price, then the trash icon in the bottom-left corner, and confirm. CryptoBeat is removed from
+                your Mac.
+              </p>
+            </details>
+            <details class="group px-6 py-5">
+              <summary class="flex cursor-pointer items-center justify-between gap-6 font-medium text-white">
+                The price doesn't appear after installing.<span class="faq-icon text-xl text-slate-500 transition"
+                  >+</span
+                >
+              </summary>
+              <p class="mt-3 text-slate-400">
+                Wait up to a minute. If your menu bar is full, the price may be hidden — quit a few other menu bar apps
+                to make room. More fixes are in the
+                <a
+                  class="text-indigo-300 underline-offset-4 hover:underline"
+                  href="https://github.com/aslamanver/cryptobeat#troubleshooting"
+                  >full guide</a
+                >.
+              </p>
+            </details>
+            <details class="group px-6 py-5">
+              <summary class="flex cursor-pointer items-center justify-between gap-6 font-medium text-white">
+                Does it work on Intel Macs?<span class="faq-icon text-xl text-slate-500 transition">+</span>
+              </summary>
+              <p class="mt-3 text-slate-400">
+                Yes. It runs natively on Apple Silicon and Intel Macs with macOS 13 Ventura or later.
+              </p>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <!-- Final call to action -->
+      <section class="px-6 pb-28">
+        <div
+          class="relative mx-auto max-w-5xl overflow-hidden rounded-[2.5rem] border border-white/10 bg-gradient-to-br from-indigo-700 via-violet-700 to-indigo-900 px-8 py-20 text-center shadow-2xl shadow-indigo-950/60"
+        >
+          <div
+            aria-hidden="true"
+            class="absolute -top-24 left-1/2 h-64 w-[40rem] -translate-x-1/2 rounded-full bg-btc/30 blur-[100px]"
+          ></div>
+          <img
+            src="assets/icon.png"
+            width="96"
+            height="96"
+            alt=""
+            class="relative mx-auto size-24 rounded-[1.4rem] shadow-2xl shadow-black/50"
+          />
+          <h2 class="relative mt-8 text-4xl font-bold tracking-tight text-white sm:text-5xl">
+            Keep the market one glance away
+          </h2>
+          <p class="relative mx-auto mt-4 max-w-xl text-lg text-indigo-100/80">
+            Free for macOS 13 or later. Installs in about a minute.
+          </p>
+          <div class="relative mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <a
+              href="https://github.com/aslamanver/cryptobeat/releases/latest/download/CryptoBeat.dmg"
+              class="inline-flex items-center gap-2.5 rounded-2xl bg-white px-7 py-4 font-semibold text-ink shadow-xl transition hover:-translate-y-0.5 hover:bg-slate-100"
+            >
+              <svg
+                class="size-5"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 3v12m0 0-5-5m5 5 5-5M4 21h16" />
+              </svg>
+              Download CryptoBeat
+            </a>
+            <a
+              href="https://github.com/aslamanver/cryptobeat/releases"
+              class="inline-flex items-center rounded-2xl border border-white/25 px-7 py-4 font-semibold text-white transition hover:bg-white/10"
+              >All releases</a
+            >
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="border-t border-white/5 px-6 py-10 text-sm text-slate-500">
+      <div class="mx-auto flex max-w-5xl flex-col justify-between gap-4 sm:flex-row">
+        <div class="flex items-center gap-2.5">
+          <img src="assets/icon.png" alt="" class="size-6 rounded-md" />
+          <span>CryptoBeat · Built with Swift for macOS · Prices from the Bybit public API</span>
+        </div>
+        <div class="flex gap-5">
+          <a href="https://github.com/aslamanver/cryptobeat" class="transition hover:text-white">GitHub</a>
+          <a href="https://github.com/aslamanver/cryptobeat#readme" class="transition hover:text-white">Full guide</a>
+          <a href="https://github.com/aslamanver/cryptobeat/releases" class="transition hover:text-white">Releases</a>
         </div>
       </div>
-    </div>
-  </section>
+      <p class="mx-auto mt-6 max-w-5xl text-xs text-slate-600">
+        Not affiliated with Bybit. Prices are for information only and are not financial advice.
+      </p>
+    </footer>
 
-  <!-- FAQ -->
-  <section id="faq" class="scroll-mt-24 px-6 py-28">
-    <div class="mx-auto max-w-3xl">
-      <div class="text-center">
-        <p class="text-sm font-semibold tracking-[.2em] text-btc uppercase">FAQ</p>
-        <h2 class="mt-3 text-4xl font-bold tracking-tight text-white sm:text-5xl">Questions</h2>
-      </div>
-      <div class="mt-12 divide-y divide-white/10 rounded-3xl border border-white/10 bg-white/[.03]">
-        <details class="group px-6 py-5">
-          <summary class="flex cursor-pointer items-center justify-between gap-6 font-medium text-white">Is CryptoBeat free?<span class="faq-icon text-xl text-slate-500 transition">+</span></summary>
-          <p class="mt-3 text-slate-400">Yes. There's nothing to buy and no account to create. The source code is public on GitHub.</p>
-        </details>
-        <details class="group px-6 py-5">
-          <summary class="flex cursor-pointer items-center justify-between gap-6 font-medium text-white">I can't find it in Applications or Spotlight. Is that right?<span class="faq-icon text-xl text-slate-500 transition">+</span></summary>
-          <p class="mt-3 text-slate-400">Yes, on purpose. CryptoBeat lives only in the menu bar. Click the price to open it.</p>
-        </details>
-        <details class="group px-6 py-5">
-          <summary class="flex cursor-pointer items-center justify-between gap-6 font-medium text-white">I quit CryptoBeat. How do I get it back?<span class="faq-icon text-xl text-slate-500 transition">+</span></summary>
-          <p class="mt-3 text-slate-400">It starts again the next time you log in. To start it sooner, run the installer again — your chosen symbol is kept.</p>
-        </details>
-        <details class="group px-6 py-5">
-          <summary class="flex cursor-pointer items-center justify-between gap-6 font-medium text-white">How do I update it?<span class="faq-icon text-xl text-slate-500 transition">+</span></summary>
-          <p class="mt-3 text-slate-400">When a new version is out, the dropdown shows “CryptoBeat x.y is available”. Click <b class="text-slate-200">Update</b>: it downloads, checks the file is genuine, installs and reopens by itself.</p>
-        </details>
-        <details class="group px-6 py-5">
-          <summary class="flex cursor-pointer items-center justify-between gap-6 font-medium text-white">How do I uninstall it?<span class="faq-icon text-xl text-slate-500 transition">+</span></summary>
-          <p class="mt-3 text-slate-400">Click the price, then the trash icon in the bottom-left corner, and confirm. CryptoBeat is removed from your Mac.</p>
-        </details>
-        <details class="group px-6 py-5">
-          <summary class="flex cursor-pointer items-center justify-between gap-6 font-medium text-white">The price doesn't appear after installing.<span class="faq-icon text-xl text-slate-500 transition">+</span></summary>
-          <p class="mt-3 text-slate-400">Wait up to a minute. If your menu bar is full, the price may be hidden — quit a few other menu bar apps to make room. More fixes are in the <a class="text-indigo-300 underline-offset-4 hover:underline" href="https://github.com/aslamanver/cryptobeat#troubleshooting">full guide</a>.</p>
-        </details>
-        <details class="group px-6 py-5">
-          <summary class="flex cursor-pointer items-center justify-between gap-6 font-medium text-white">Does it work on Intel Macs?<span class="faq-icon text-xl text-slate-500 transition">+</span></summary>
-          <p class="mt-3 text-slate-400">Yes. It runs natively on Apple Silicon and Intel Macs with macOS 13 Ventura or later.</p>
-        </details>
-      </div>
-    </div>
-  </section>
+    <script>
+      // Light haptic tap when a link, button or FAQ question is tapped on a phone.
+      //
+      // iPhone (Safari, iOS 17.4+): Safari has no vibration API, but toggling a
+      //   <input type="checkbox" switch> plays the system switch haptic. iOS only
+      //   allows it for a real tap, not a click made by code, so each tappable
+      //   element gets an invisible label on top of it, wired to a hidden switch:
+      //   the finger taps the label, the switch toggles, the phone taps back.
+      //   Because the tap lands on the label, the element itself is then clicked
+      //   by code so links and FAQ questions still work.
+      //   (Same method as the ios-haptics library: github.com/tijnjh/ios-haptics)
+      // Android: the standard vibration API.
+      // Computers: nothing is added.
+      (() => {
+        const isIOS =
+          /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+          (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+        const targets = document.querySelectorAll("a, button, summary");
 
-  <!-- Final call to action -->
-  <section class="px-6 pb-28">
-    <div class="relative mx-auto max-w-5xl overflow-hidden rounded-[2.5rem] border border-white/10 bg-gradient-to-br from-indigo-700 via-violet-700 to-indigo-900 px-8 py-20 text-center shadow-2xl shadow-indigo-950/60">
-      <div aria-hidden="true" class="absolute -top-24 left-1/2 h-64 w-[40rem] -translate-x-1/2 rounded-full bg-btc/30 blur-[100px]"></div>
-      <img src="assets/icon.png" width="96" height="96" alt="" class="relative mx-auto size-24 rounded-[1.4rem] shadow-2xl shadow-black/50">
-      <h2 class="relative mt-8 text-4xl font-bold tracking-tight text-white sm:text-5xl">Keep the market one glance away</h2>
-      <p class="relative mx-auto mt-4 max-w-xl text-lg text-indigo-100/80">Free for macOS 13 or later. Installs in about a minute.</p>
-      <div class="relative mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
-        <a href="https://github.com/aslamanver/cryptobeat/releases/latest/download/CryptoBeat.dmg"
-           class="inline-flex items-center gap-2.5 rounded-2xl bg-white px-7 py-4 font-semibold text-ink shadow-xl transition hover:-translate-y-0.5 hover:bg-slate-100">
-          <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 21h16"/></svg>
-          Download CryptoBeat
-        </a>
-        <a href="https://github.com/aslamanver/cryptobeat/releases" class="inline-flex items-center rounded-2xl border border-white/25 px-7 py-4 font-semibold text-white transition hover:bg-white/10">All releases</a>
-      </div>
-    </div>
-  </section>
-</main>
+        if (isIOS) {
+          targets.forEach((element) => {
+            const label = document.createElement("label");
+            label.setAttribute("aria-hidden", "true");
+            Object.assign(label.style, { position: "absolute", inset: "0", touchAction: "manipulation", zIndex: "1" });
+            label.style.setProperty("-webkit-tap-highlight-color", "transparent");
 
-<footer class="border-t border-white/5 px-6 py-10 text-sm text-slate-500">
-  <div class="mx-auto flex max-w-5xl flex-col justify-between gap-4 sm:flex-row">
-    <div class="flex items-center gap-2.5">
-      <img src="assets/icon.png" alt="" class="size-6 rounded-md">
-      <span>CryptoBeat · Built with Swift for macOS · Prices from the Bybit public API</span>
-    </div>
-    <div class="flex gap-5">
-      <a href="https://github.com/aslamanver/cryptobeat" class="transition hover:text-white">GitHub</a>
-      <a href="https://github.com/aslamanver/cryptobeat#readme" class="transition hover:text-white">Full guide</a>
-      <a href="https://github.com/aslamanver/cryptobeat/releases" class="transition hover:text-white">Releases</a>
-    </div>
-  </div>
-  <p class="mx-auto mt-6 max-w-5xl text-xs text-slate-600">Not affiliated with Bybit. Prices are for information only and are not financial advice.</p>
-</footer>
+            const input = document.createElement("input");
+            input.type = "checkbox";
+            input.setAttribute("switch", "");
+            input.tabIndex = -1;
+            Object.assign(input.style, {
+              position: "absolute",
+              width: "1px",
+              height: "1px",
+              margin: "0",
+              visibility: "hidden",
+            });
+            input.addEventListener("click", (event) => event.stopPropagation());
 
-<script>
-  // Light haptic tap when a link, button or FAQ question is tapped on a phone.
-  //
-  // iPhone (Safari, iOS 17.4+): Safari has no vibration API, but toggling a
-  //   <input type="checkbox" switch> plays the system switch haptic. iOS only
-  //   allows it for a real tap, not a click made by code, so each tappable
-  //   element gets an invisible label on top of it, wired to a hidden switch:
-  //   the finger taps the label, the switch toggles, the phone taps back.
-  //   Because the tap lands on the label, the element itself is then clicked
-  //   by code so links and FAQ questions still work.
-  //   (Same method as the ios-haptics library: github.com/tijnjh/ios-haptics)
-  // Android: the standard vibration API.
-  // Computers: nothing is added.
-  (() => {
-    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
-      || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-    const targets = document.querySelectorAll("a, button, summary");
+            // The label toggles the switch (haptic); then pass the tap on
+            label.addEventListener("click", (event) => {
+              event.stopPropagation();
+              element.click();
+            });
 
-    if (isIOS) {
-      targets.forEach((element) => {
-        const label = document.createElement("label");
-        label.setAttribute("aria-hidden", "true");
-        Object.assign(label.style, { position: "absolute", inset: "0", touchAction: "manipulation", zIndex: "1" });
-        label.style.setProperty("-webkit-tap-highlight-color", "transparent");
-
-        const input = document.createElement("input");
-        input.type = "checkbox";
-        input.setAttribute("switch", "");
-        input.tabIndex = -1;
-        Object.assign(input.style, { position: "absolute", width: "1px", height: "1px", margin: "0", visibility: "hidden" });
-        input.addEventListener("click", (event) => event.stopPropagation());
-
-        // The label toggles the switch (haptic); then pass the tap on
-        label.addEventListener("click", (event) => {
-          event.stopPropagation();
-          element.click();
-        });
-
-        label.append(input);
-        if (getComputedStyle(element).position === "static") element.style.position = "relative";
-        element.append(label);
-      });
-    } else if (typeof navigator.vibrate === "function" && matchMedia("(pointer: coarse)").matches) {
-      targets.forEach((element) => element.addEventListener("click", () => navigator.vibrate(10)));
-    }
-  })();
-</script>
-
-</body>
+            label.append(input);
+            if (getComputedStyle(element).position === "static") element.style.position = "relative";
+            element.append(label);
+          });
+        } else if (typeof navigator.vibrate === "function" && matchMedia("(pointer: coarse)").matches) {
+          targets.forEach((element) => element.addEventListener("click", () => navigator.vibrate(10)));
+        }
+      })();
+    </script>
+  </body>
 </html>
