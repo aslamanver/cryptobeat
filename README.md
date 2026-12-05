@@ -26,7 +26,7 @@ It has no window and no Dock icon, and it doesn't appear in Applications, Launch
 
 ### Step 1 — Open the DMG
 
-Download [CryptoBeat.dmg](#download), then double-click it. A window opens with **Install CryptoBeat.pkg** and this guide.
+Download [CryptoBeat.dmg](https://github.com/aslamanver/cryptobeat/releases/latest/download/CryptoBeat.dmg), then double-click it. A window opens with **Install CryptoBeat.pkg** and a **README** link that opens this guide online.
 
 ### Step 2 — Run the installer
 

@@ -1,5 +1,8 @@
 # Build output (./build.sh). Releases are built by GitHub Actions on version tags.
 build/
 
+# Build tools installed by build.sh (dmgbuild)
+.build-tools/
+
 # macOS
 .DS_Store

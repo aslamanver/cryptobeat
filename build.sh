@@ -20,6 +20,9 @@
 # Usage:  ./build.sh                 full build: app, installer, DMG
 #         ./build.sh --compile-only  only compile the Swift code (used by CI on commits)
 # Needs:  Xcode Command Line Tools. Optional icon.png (1024x1024) next to this script.
+#         For the designed DMG window: python3 + internet on the first build
+#         (dmgbuild is installed into .build-tools/, which git ignores).
+#         Without it, local builds make a plain DMG; GitHub releases fail.
 set -euo pipefail
 
 COMPILE_ONLY=false
@@ -38,6 +41,8 @@ BUNDLE_ID="com.crbeat.CryptoBeat"
 VERSION="${VERSION:-2.0}"                 # CI sets it from the tag (v2.1 -> 2.1)
 BUILD_NUMBER="$(date +%s)"           # seconds since 1970: unique per build, always increases
 MIN_MACOS="13.0"
+GUIDE_URL="https://aslamanver.github.io/cryptobeat/"   # opened by README in the DMG
+DMGBUILD_VERSION="1.6.5"                               # lays out the DMG window
 
 AGENT_LABEL="$BUNDLE_ID.agent"       # must match agentLabel in CryptoBeat.swift
 PKG_ID="$BUNDLE_ID"                  # installer receipt id (pkgutil --pkgs)
@@ -57,7 +62,8 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 SRC_DIR="$PWD"
 SOURCE="$SRC_DIR/$APP_NAME.swift"
 ICON_SRC="$SRC_DIR/icon.png"
-README_SRC="$SRC_DIR/README.md"
+DMG_BACKGROUND_SCRIPT="$SRC_DIR/scripts/dmg-background.swift"
+TOOLS="$SRC_DIR/.build-tools"
 UPDATE_KEY_FILE="$SRC_DIR/update-public-key.txt"   # public key for update signatures
 SIGNING_TOOL="$SRC_DIR/scripts/update-signing.swift"
 
@@ -490,7 +496,20 @@ fi
 
 step "Creating DMG"
 
-[[ -f "$README_SRC" ]] && cp "$README_SRC" "$DMG_STAGING/README.md"
+# README: a web link to the online guide. Finder hides ".webloc", so it shows
+# as "README". (It can't be shown as "README.md": Finder never hides an
+# extension when the rest of the name looks like one, e.g. "README.md".)
+README_LINK="$DMG_STAGING/README.webloc"
+cat > "$README_LINK" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>URL</key><string>$GUIDE_URL</string>
+</dict>
+</plist>
+EOF
+plutil -lint "$README_LINK" >/dev/null
 
 # Give the installer the app icon in Finder
 set_icon() {  # <icns> <file>
@@ -502,14 +521,92 @@ set_icon() {  # <icns> <file>
 ICNS="$APP/Contents/Resources/AppIcon.icns"
 [[ -f "$ICNS" ]] && set_icon "$ICNS" "$DMG_STAGING/$INSTALLER_PKG_NAME"
 
-# diskutil replaces hdiutil (deprecated); fall back to hdiutil where diskutil
-# can't create images (older macOS, some CI machines)
-rm -f "$DMG"
-if ! diskutil image create from --format UDZO --volumeName "$APP_NAME" \
-        "$DMG_STAGING" "$DMG" >/dev/null 2>&1; then
+# dmgbuild writes the window layout (.DS_Store) directly, without driving
+# Finder, so it also works on GitHub's build machines. Installed once into
+# .build-tools/ (pinned version). Prints its path, or fails.
+find_dmgbuild() {
+    if command -v dmgbuild >/dev/null; then command -v dmgbuild; return 0; fi
+    local venv="$TOOLS/dmgbuild-$DMGBUILD_VERSION"
+    if [[ ! -x "$venv/bin/dmgbuild" ]]; then
+        rm -rf "$venv"
+        python3 -m venv "$venv" >/dev/null 2>&1 \
+            && "$venv/bin/pip" install --quiet --disable-pip-version-check \
+                   "dmgbuild==$DMGBUILD_VERSION" >/dev/null 2>&1 \
+            || { rm -rf "$venv"; return 1; }
+    fi
+    echo "$venv/bin/dmgbuild"
+}
+
+# Designed window: background, icon positions, no toolbar/sidebar, disk icon
+designed_dmg() {
+    local dmgbuild assets="$WORK/dmg-assets"
+    dmgbuild="$(find_dmgbuild)" || { echo "    (couldn't install dmgbuild)"; return 1; }
+    mkdir -p "$assets"
+
+    # Background (scripts/dmg-background.swift), normal + Retina in one file
+    swift "$DMG_BACKGROUND_SCRIPT" "$assets" || return 1
+    tiffutil -cathidpicheck "$assets/background.png" "$assets/background@2x.png" \
+        -out "$assets/background.tiff" >/dev/null 2>&1 || return 1
+
+    # Disk icon: the app icon without the 1024 px image, to keep the DMG small
+    local volume_icon=""
+    if [[ -d "${ICONSET:-}" ]]; then
+        cp -R "$ICONSET" "$assets/VolumeIcon.iconset"
+        rm -f "$assets/VolumeIcon.iconset/icon_512x512@2x.png"
+        iconutil -c icns "$assets/VolumeIcon.iconset" -o "$assets/VolumeIcon.icns" && volume_icon="$assets/VolumeIcon.icns"
+    fi
+
+    # Positions must match scripts/dmg-background.swift
+    cat > "$assets/settings.py" <<'EOF'
+import os
+env = os.environ
+format = "UDZO"
+files = [env["DMG_PKG"], env["DMG_README"]]
+icon = env.get("DMG_VOLUME_ICON") or None
+background = env["DMG_BACKGROUND"]
+window_rect = ((200, 140), (640, 480))
+default_view = "icon-view"
+show_status_bar = False
+show_tab_view = False
+show_toolbar = False
+show_pathbar = False
+show_sidebar = False
+icon_size = 112
+text_size = 13
+icon_locations = {
+    os.path.basename(env["DMG_PKG"]): (200, 190),
+    os.path.basename(env["DMG_README"]): (440, 190),
+}
+hide_extensions = [os.path.basename(env["DMG_README"])]
+EOF
+    DMG_PKG="$DMG_STAGING/$INSTALLER_PKG_NAME" \
+    DMG_README="$README_LINK" \
+    DMG_VOLUME_ICON="$volume_icon" \
+    DMG_BACKGROUND="$assets/background.tiff" \
+        "$dmgbuild" -s "$assets/settings.py" "$APP_NAME" "$DMG" >/dev/null 2>&1
+}
+
+# Plain window (fallback): diskutil replaces hdiutil (deprecated); fall back
+# to hdiutil where diskutil can't create images
+plain_dmg() {
     rm -f "$DMG"
-    hdiutil create -volname "$APP_NAME" -srcfolder "$DMG_STAGING" -ov -format UDZO "$DMG" >/dev/null 2>&1 \
-        || { echo "DMG creation failed" >&2; exit 1; }
+    if ! diskutil image create from --format UDZO --volumeName "$APP_NAME" \
+            "$DMG_STAGING" "$DMG" >/dev/null 2>&1; then
+        rm -f "$DMG"
+        hdiutil create -volname "$APP_NAME" -srcfolder "$DMG_STAGING" -ov -format UDZO "$DMG" >/dev/null 2>&1 \
+            || { echo "DMG creation failed" >&2; exit 1; }
+    fi
+}
+
+rm -f "$DMG"
+if ! designed_dmg; then
+    rm -f "$DMG"
+    if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+        echo "Couldn't create the designed DMG window" >&2
+        exit 1
+    fi
+    echo "    (designed window unavailable: making a plain DMG)"
+    plain_dmg
 fi
 [[ -f "$ICNS" ]] && set_icon "$ICNS" "$DMG"
 
