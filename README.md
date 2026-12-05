@@ -13,8 +13,9 @@ It has no window and no Dock icon, and it doesn't appear in Applications, Launch
 [![Build Status](https://img.shields.io/github/actions/workflow/status/aslamanver/cryptobeat/build.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=Build)](https://github.com/aslamanver/cryptobeat/actions/workflows/build.yml)
 [![GitHub stars](https://img.shields.io/github/stars/aslamanver/cryptobeat?style=for-the-badge&logo=github&label=Stars&color=f7931a)](https://github.com/aslamanver/cryptobeat/stargazers)
 [![Sponsor](https://img.shields.io/badge/Sponsor-%E2%9D%A4-db61a2?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/aslamanver)
+[![Donate with PayPal](https://img.shields.io/badge/Donate-PayPal-0070ba?style=for-the-badge&logo=paypal&logoColor=white)](https://www.paypal.com/donate/?hosted_button_id=6KXM6JGG332T6)
 
-⭐ **Like CryptoBeat?** [Give it a star on GitHub](https://github.com/aslamanver/cryptobeat) — it's free, takes one click, and helps other people find it. Want to do more? [♡ Sponsor it](https://github.com/sponsors/aslamanver).
+⭐ **Like CryptoBeat?** [Give it a star on GitHub](https://github.com/aslamanver/cryptobeat) — it's free, takes one click, and helps other people find it. Want to do more? [♡ Sponsor it](https://github.com/sponsors/aslamanver) or [donate with PayPal](https://www.paypal.com/donate/?hosted_button_id=6KXM6JGG332T6).
 
 ---
 
@@ -340,7 +341,7 @@ Keep a backup of the private key somewhere safe, such as a password manager. Nev
 
 CryptoBeat is free. If you find it useful, please **[⭐ star it on GitHub](https://github.com/aslamanver/cryptobeat)**. It shows the project is appreciated and helps others discover it.
 
-If CryptoBeat saves you time, you can also **[♡ sponsor it on GitHub](https://github.com/sponsors/aslamanver)**. Sponsorship helps keep it maintained, updated and free for everyone.
+If CryptoBeat saves you time, you can also **[♡ sponsor it on GitHub](https://github.com/sponsors/aslamanver)** or **[donate with PayPal](https://www.paypal.com/donate/?hosted_button_id=6KXM6JGG332T6)**. Sponsorship helps keep it maintained, updated and free for everyone.
 
 ---
 
